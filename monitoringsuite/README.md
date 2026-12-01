@@ -36,6 +36,7 @@ sakumock-monitoringsuite
 | `--data-plane-latency` | `MONITORINGSUITE_DATA_PLANE_LATENCY` | `0` | Artificial latency added to every data plane response (e.g. `500ms`, `2s`) |
 | `--data-plane-rate-limit` | `MONITORINGSUITE_DATA_PLANE_RATE_LIMIT` | `0` | HTTP rate limit shared across all data plane requests (events per `--data-plane-rate-limit-window`, `0` disables). Excess requests get `429 Too Many Requests` with a `Retry-After` header |
 | `--data-plane-rate-limit-window` | `MONITORINGSUITE_DATA_PLANE_RATE_LIMIT_WINDOW` | `1s` | Window for `--data-plane-rate-limit` (e.g. `1s`, `1m`) |
+| `--no-strict` | `MONITORINGSUITE_NO_STRICT` | `false` | Do not apply the real product's ingest limits to the data plane (see [Ingest limits](#ingest-limits)); they apply by default |
 | `--data-plane-dump-dir` | `MONITORINGSUITE_DATA_PLANE_DUMP_DIR` | (none) | Write each received payload as JSON to this directory; empty disables file dumps. Combine with `--debug` to also log payloads |
 
 (Under the unified binary these are prefixed, e.g. `--monitoringsuite-enable-data-plane`.)
@@ -111,6 +112,26 @@ Point any compatible client at the endpoint — e.g. the [sacloud-otel-collector
 The end-to-end test (`go test -tags otelcollector ./monitoringsuite/`) runs the real `sacloud-otel-collector` with `telemetrygen` as the source and asserts the dumps — the recommended way to verify compatibility (it skips unless both binaries are on `PATH`; CI installs them). OTLP bodies may be gzip-compressed (the `sacloud` exporter gzips logs/traces); the mock decompresses them transparently.
 
 Every request is decoded to validate its wire format, so a malformed body is rejected with `400` instead of being acked — the mock checks what is actually sent. Decoding uses a hand-rolled protobuf-wire parser for remote-write and the OTLP protobuf types for OTLP, deliberately avoiding gRPC and the full Prometheus/Collector dependency trees so the binary stays lean.
+
+### Ingest limits
+
+The data plane applies the ingest limits [published for the real product](https://manual.sakura.ad.jp/cloud/appliance/monitoring-suite/about.html) by default, so a client that would be throttled or rejected in production is in the mock too. `--no-strict` turns them all off.
+
+| Limit | Metrics storage | Log / trace storage | Rejected with |
+|-------|-----------------|---------------------|---------------|
+| Write requests | 600 per minute | 50 per second | `429` |
+| Lines (log records, spans) | — | 1,000 per second | `429` |
+| Payload size per request | 5 MiB, compressed | 5 MiB, uncompressed | `413` |
+| Line size (attributes included) | — | 1 MiB | `400` |
+| Accepted timestamps | up to 48 hours in the future | 72 hours in the past to 1 hour in the future | `400` |
+
+- The rate limits are per storage. The real product has an endpoint per storage; the mock serves every storage on one listener and does not authenticate, so the `Authorization` header (the storage's access key) identifies the storage, and requests without one share a bucket. Metrics, logs and traces never share a bucket.
+- A request that breaks a limit is rejected as a whole; nothing in it is ingested. A log record without `time_unix_nano` is checked by its `observed_time_unix_nano`, a span by its start time, and a record with no timestamp at all is accepted.
+- The manual publishes the limits but not how a violation is answered, so the status codes above are the mock's choice. Label and attribute limits are not published and not applied.
+- A `429` for these limits carries no `Retry-After` header, as in the real product.
+- `--data-plane-rate-limit` is independent of these: one bucket for the whole listener, checked first, and its `429` does carry `Retry-After`.
+
+### Inspecting payloads
 
 On top of that validation, you can inspect what was sent:
 

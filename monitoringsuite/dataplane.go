@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/golang/snappy"
 	"github.com/sacloud/sakumock/core"
@@ -34,6 +36,9 @@ import (
 // metrics go out as remote-write, logs/traces as OTLP/HTTP. There is
 // deliberately no OTLP /v1/metrics endpoint — metrics never travel that way.
 //
+// Unless --no-strict is set, the ingest limits of the real product apply per
+// storage (dataplane_limits.go).
+//
 // The decoded payload is additionally logged and/or written as JSON only when
 // --debug or a dump dir is set.
 type dataPlane struct {
@@ -43,6 +48,8 @@ type dataPlane struct {
 	debug   bool
 	logger  *slog.Logger
 	seq     atomic.Uint64
+	// limits are the product's ingest limits; nil (--no-strict) applies none.
+	limits *dataPlaneLimits
 }
 
 func startDataPlane(cfg Config, logger *slog.Logger) (*dataPlane, error) {
@@ -61,15 +68,12 @@ func startDataPlane(cfg Config, logger *slog.Logger) (*dataPlane, error) {
 		debug:   cfg.Debug,
 		logger:  logger,
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /prometheus/api/v1/write", dp.handleRemoteWrite)
-	mux.HandleFunc("POST /v1/logs", dp.handleOTLP("logs", func() proto.Message { return &logspb.LogsData{} },
-		func(m proto.Message) int { return len(m.(*logspb.LogsData).ResourceLogs) }))
-	mux.HandleFunc("POST /v1/traces", dp.handleOTLP("traces", func() proto.Message { return &tracepb.TracesData{} },
-		func(m proto.Message) int { return len(m.(*tracepb.TracesData).ResourceSpans) }))
-	limited := core.RateLimitHandler(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, core.PlainTextRateLimitError, mux)
-	// A rate-limited request never reaches the ingest handlers and their logs;
-	// they answer no 429 of their own, so the status identifies it.
+	if !cfg.NoStrict {
+		dp.limits = productDataPlaneLimits()
+	}
+	limited := core.RateLimitHandler(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, core.PlainTextRateLimitError, dp.handler())
+	// A rate-limited request is not logged by the ingest handlers (most never
+	// reach them), and nothing else answers 429, so the status identifies it.
 	logged := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rw := core.NewResponseRecorder(w)
 		limited.ServeHTTP(rw, r)
@@ -90,9 +94,36 @@ func startDataPlane(cfg Config, logger *slog.Logger) (*dataPlane, error) {
 		"otlp_http", "POST /v1/{logs,traces}",
 		"latency", cfg.DataPlaneLatency,
 		"rate_limit", core.RateLimitHint(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, ""),
+		"strict", !cfg.NoStrict,
 		"dump_dir", cfg.DataPlaneDumpDir,
 	)
 	return dp, nil
+}
+
+// handler routes the ingest endpoints, each behind the per-storage request
+// limit of its kind of storage.
+func (dp *dataPlane) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /prometheus/api/v1/write",
+		dp.limits.requestLimiter(true).Middleware(storageKey, dp.handleRemoteWrite))
+	mux.HandleFunc("POST /v1/logs",
+		dp.limits.requestLimiter(false).Middleware(storageKey, dp.handleOTLP("logs", func() proto.Message { return &logspb.LogsData{} },
+			func(m proto.Message) int { return len(m.(*logspb.LogsData).ResourceLogs) }, logLines)))
+	mux.HandleFunc("POST /v1/traces",
+		dp.limits.requestLimiter(false).Middleware(storageKey, dp.handleOTLP("traces", func() proto.Message { return &tracepb.TracesData{} },
+			func(m proto.Message) int { return len(m.(*tracepb.TracesData).ResourceSpans) }, spanLines)))
+	return mux
+}
+
+// reject answers a request that failed validation or a limit: 400 unless the
+// limit says otherwise.
+func (dp *dataPlane) reject(w http.ResponseWriter, signal string, err error) {
+	status := http.StatusBadRequest
+	if le, ok := errors.AsType[*limitError](err); ok {
+		status = le.status
+	}
+	dp.logger.Warn("data plane rejected", "signal", signal, "status", status, "error", err)
+	http.Error(w, err.Error(), status)
 }
 
 func (dp *dataPlane) Addr() string {
@@ -121,10 +152,17 @@ func (dp *dataPlane) handleRemoteWrite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "read body", http.StatusBadRequest)
 		return
 	}
-	req, err := decodeRemoteWrite(body)
+	// The metrics payload limit is on the compressed size, as received.
+	err = dp.limits.checkPayload(len(body))
+	var req *rwRequest
+	if err == nil {
+		req, err = decodeRemoteWrite(body)
+	}
+	if err == nil {
+		err = dp.limits.checkRemoteWrite(req, time.Now())
+	}
 	if err != nil {
-		dp.logger.Warn("data plane rejected", "signal", "metrics-remotewrite", "error", err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		dp.reject(w, "metrics-remotewrite", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -135,8 +173,14 @@ func (dp *dataPlane) handleRemoteWrite(w http.ResponseWriter, r *http.Request) {
 // Export<Signal>ServiceRequest, which is wire-compatible with the otlp <Signal>Data
 // message (both carry the resource list at field 1), so it is decoded into the
 // latter — avoiding the collector service packages that would link gRPC. A
-// malformed body is rejected with 400.
-func (dp *dataPlane) handleOTLP(signal string, newMsg func() proto.Message, count func(proto.Message) int) http.HandlerFunc {
+// malformed body is rejected with 400. lines lists the payload's log records
+// or spans for the limits.
+func (dp *dataPlane) handleOTLP(signal string, newMsg func() proto.Message, count func(proto.Message) int, lines func(proto.Message) []otlpLine) http.HandlerFunc {
+	lineLimiter := dp.limits.lineLimiter()
+	maxRaw := 0
+	if dp.limits != nil {
+		maxRaw = dp.limits.maxPayload
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		isJSON := strings.Contains(r.Header.Get("Content-Type"), "json")
 		gzipped := strings.Contains(r.Header.Get("Content-Encoding"), "gzip")
@@ -144,11 +188,20 @@ func (dp *dataPlane) handleOTLP(signal string, newMsg func() proto.Message, coun
 		_ = r.Body.Close()
 		var m proto.Message
 		if err == nil {
-			m, err = decodeOTLP(body, newMsg, isJSON, gzipped)
+			m, err = decodeOTLP(body, newMsg, isJSON, gzipped, maxRaw)
+		}
+		var ls []otlpLine
+		if err == nil && dp.limits != nil {
+			ls = lines(m)
+			err = dp.limits.checkLines(ls, time.Now())
 		}
 		if err != nil {
-			dp.logger.Warn("data plane rejected", "signal", "otlp-"+signal, "error", err)
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			dp.reject(w, "otlp-"+signal, err)
+			return
+		}
+		if !lineLimiter.allow(storageKey(r), len(ls)) {
+			// Logged with the other rate-limited requests (startDataPlane).
+			http.Error(w, "rate limit exceeded: lines", http.StatusTooManyRequests)
 			return
 		}
 		// OTLP/HTTP success: 200 with an (empty) Export<Signal>ServiceResponse.
@@ -172,7 +225,9 @@ func decodeRemoteWrite(body []byte) (*rwRequest, error) {
 	return parseRemoteWrite(raw)
 }
 
-func decodeOTLP(body []byte, newMsg func() proto.Message, isJSON, gzipped bool) (proto.Message, error) {
+// decodeOTLP decodes an OTLP/HTTP body. A positive maxRaw is the limit on its
+// uncompressed size.
+func decodeOTLP(body []byte, newMsg func() proto.Message, isJSON, gzipped bool, maxRaw int) (proto.Message, error) {
 	raw := body
 	if gzipped {
 		zr, err := gzip.NewReader(bytes.NewReader(body))
@@ -180,9 +235,18 @@ func decodeOTLP(body []byte, newMsg func() proto.Message, isJSON, gzipped bool) 
 			return nil, fmt.Errorf("gzip: %w", err)
 		}
 		defer func() { _ = zr.Close() }()
-		if raw, err = io.ReadAll(zr); err != nil {
+		var src io.Reader = zr
+		if maxRaw > 0 {
+			// One byte over is enough to tell; do not inflate the rest.
+			src = io.LimitReader(zr, int64(maxRaw)+1)
+		}
+		if raw, err = io.ReadAll(src); err != nil {
 			return nil, fmt.Errorf("gzip: %w", err)
 		}
+	}
+	if maxRaw > 0 && len(raw) > maxRaw {
+		return nil, &limitError{http.StatusRequestEntityTooLarge,
+			fmt.Sprintf("uncompressed payload exceeds the limit of %d bytes", maxRaw)}
 	}
 	m := newMsg()
 	var err error

@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.16.0](https://github.com/sacloud/sakumock/compare/v0.15.1...v0.16.0) - 2026-12-01
+
+### 🚀 New Features
+- deps: update sacloud-sdk-go to v0.8.0 by @fujiwara in https://github.com/sacloud/sakumock/pull/276
+- monitoringsuite: apply the product's ingest limits to the data plane by @fujiwara in https://github.com/sacloud/sakumock/pull/286
+### Other Changes
+- Follow terraform-provider-sakura v3.16.0 by @fujiwara in https://github.com/sacloud/sakumock/pull/278
+- eventbus: follow portal OpenAPI 1.1.1 by @fujiwara in https://github.com/sacloud/sakumock/pull/280
+- build(deps): Bump Go modules and GitHub Actions by @fujiwara in https://github.com/sacloud/sakumock/pull/287
+
 ## [v0.15.1](https://github.com/sacloud/sakumock/compare/v0.15.0...v0.15.1) - 2026-11-24
 
 ### Other Changes

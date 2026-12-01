@@ -37,7 +37,8 @@ type dataPlaneLimits struct {
 	// maxPayload is the size of one request: as received (compressed) for
 	// metrics, uncompressed for logs and traces.
 	maxPayload int
-	// maxLine is the size of one log record or span, attributes included.
+	// maxLine is the size of one log record or span, together with the
+	// resource and scope it inherits its metadata from.
 	maxLine int
 
 	// Accepted timestamps, relative to the time of the request.
@@ -136,7 +137,9 @@ func (l *dataPlaneLimits) checkRemoteWrite(req *rwRequest, now time.Time) error 
 	return nil
 }
 
-// otlpLine is what the limits look at in one log record or span.
+// otlpLine is what the limits look at in one log record or span. Its size
+// includes the resource and scope: their attributes are metadata of every
+// line under them, which the line size limit counts.
 type otlpLine struct {
 	size     int
 	unixNano uint64 // 0 when the record carries no timestamp
@@ -172,13 +175,15 @@ func (l *dataPlaneLimits) checkLines(lines []otlpLine, now time.Time) error {
 func logLines(m proto.Message) []otlpLine {
 	var lines []otlpLine
 	for _, rl := range m.(*logspb.LogsData).GetResourceLogs() {
+		resource := proto.Size(rl.GetResource())
 		for _, sl := range rl.GetScopeLogs() {
+			inherited := resource + proto.Size(sl.GetScope())
 			for _, rec := range sl.GetLogRecords() {
 				ts := rec.GetTimeUnixNano()
 				if ts == 0 {
 					ts = rec.GetObservedTimeUnixNano()
 				}
-				lines = append(lines, otlpLine{size: proto.Size(rec), unixNano: ts})
+				lines = append(lines, otlpLine{size: inherited + proto.Size(rec), unixNano: ts})
 			}
 		}
 	}
@@ -189,9 +194,11 @@ func logLines(m proto.Message) []otlpLine {
 func spanLines(m proto.Message) []otlpLine {
 	var lines []otlpLine
 	for _, rs := range m.(*tracepb.TracesData).GetResourceSpans() {
+		resource := proto.Size(rs.GetResource())
 		for _, ss := range rs.GetScopeSpans() {
+			inherited := resource + proto.Size(ss.GetScope())
 			for _, span := range ss.GetSpans() {
-				lines = append(lines, otlpLine{size: proto.Size(span), unixNano: span.GetStartTimeUnixNano()})
+				lines = append(lines, otlpLine{size: inherited + proto.Size(span), unixNano: span.GetStartTimeUnixNano()})
 			}
 		}
 	}

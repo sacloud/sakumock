@@ -122,7 +122,7 @@ The data plane applies the ingest limits [published for the real product](https:
 | Write requests | 600 per minute | 50 per second | `429` |
 | Lines (log records, spans) | — | 1,000 per second | `429` |
 | Payload size per request | 5 MiB, compressed | 5 MiB, uncompressed | `413` |
-| Line size (attributes included) | — | 1 MiB | `400` |
+| Line size (with its resource and scope) | — | 1 MiB | `400` |
 | Accepted timestamps | up to 48 hours in the future | 72 hours in the past to 1 hour in the future | `400` |
 
 - The rate limits are per storage. The real product has an endpoint per storage; the mock serves every storage on one listener and does not authenticate, so the `Authorization` header (the storage's access key) identifies the storage, and requests without one share a bucket. Metrics, logs and traces never share a bucket.

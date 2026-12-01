@@ -12,6 +12,7 @@ import (
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/sacloud/sakumock/monitoringsuite"
@@ -59,6 +60,14 @@ func logRecord(body string, ts time.Time) *logspb.LogRecord {
 		rec.TimeUnixNano = uint64(ts.UnixNano())
 	}
 	return rec
+}
+
+// bigResource is a resource with one attribute of n bytes.
+func bigResource(n int) *resourcepb.Resource {
+	return &resourcepb.Resource{Attributes: []*commonpb.KeyValue{{
+		Key:   "big",
+		Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: string(make([]byte, n))}},
+	}}}
 }
 
 func spansBody(t *testing.T, spans ...*tracepb.Span) []byte {
@@ -167,6 +176,41 @@ func TestDataPlaneStrictLimits(t *testing.T) {
 			path: "/v1/logs",
 			body: func(t *testing.T) []byte {
 				return logsBody(t, logRecord(string(make([]byte, mib+1)), now))
+			},
+			strict: http.StatusBadRequest,
+			ok:     http.StatusOK,
+		},
+		{
+			// Resource attributes are metadata of every line under them.
+			name: "small log line under a resource over 1MiB",
+			path: "/v1/logs",
+			body: func(t *testing.T) []byte {
+				b, err := proto.Marshal(&logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+					Resource:  bigResource(mib + 1),
+					ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{logRecord("small", now)}}},
+				}}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return b
+			},
+			strict: http.StatusBadRequest,
+			ok:     http.StatusOK,
+		},
+		{
+			name: "small span under a resource over 1MiB",
+			path: "/v1/traces",
+			body: func(t *testing.T) []byte {
+				b, err := proto.Marshal(&tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+					Resource: bigResource(mib + 1),
+					ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{
+						{Name: "small", StartTimeUnixNano: uint64(now.UnixNano())},
+					}}},
+				}}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return b
 			},
 			strict: http.StatusBadRequest,
 			ok:     http.StatusOK,

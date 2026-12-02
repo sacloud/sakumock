@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.16.1](https://github.com/sacloud/sakumock/compare/v0.16.0...v0.16.1) - 2026-12-02
+
+### Other Changes
+- Add --data-plane-fault for in-process data planes by @fujiwara in https://github.com/sacloud/sakumock/pull/288
+
 ## [v0.16.0](https://github.com/sacloud/sakumock/compare/v0.15.1...v0.16.0) - 2026-12-01
 
 ### 🚀 New Features

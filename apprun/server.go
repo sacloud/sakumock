@@ -139,6 +139,8 @@ func NewHandler(cfg Config) (*Server, error) {
 		s.docker = NewDockerManager(logger, s.store)
 		dp, err := startDataPlane(cfg, s.docker, s.store, logger)
 		if err != nil {
+			// Stop the monitor goroutine the manager has started.
+			s.docker.Close()
 			return nil, err
 		}
 		s.dp = dp

@@ -31,3 +31,14 @@ func TestDataPlaneFault(t *testing.T) {
 		t.Errorf("body = %q, want a fault injection message", body)
 	}
 }
+
+func TestDataPlaneFaultInvalidSpec(t *testing.T) {
+	_, err := apprun.NewHandler(apprun.Config{
+		EnableDataPlane: true,
+		DataPlaneAddr:   freeAddr(t),
+		DataPlaneFault:  []string{"bogus"},
+	})
+	if err == nil {
+		t.Fatal("expected an error for an invalid --data-plane-fault spec")
+	}
+}

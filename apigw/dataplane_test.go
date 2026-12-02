@@ -438,3 +438,27 @@ func TestDataPlaneRateLimit(t *testing.T) {
 		t.Errorf("429 body is not the gateway error envelope: message=%q err=%v", body.Message, err)
 	}
 }
+
+func TestDataPlaneFault(t *testing.T) {
+	srv := apigw.NewTestServer(apigw.Config{
+		EnableDataPlane:    true,
+		DataPlaneAddr:      "127.0.0.1:0",
+		DataPlaneFault:     []string{"503:1"},
+		DataPlaneRateLimit: 1,
+	})
+	t.Cleanup(srv.Close)
+
+	// The fault fires before the rate limit and the route match.
+	for i := range 2 {
+		resp := gwDo(t, srv.DataPlaneAddr(), http.MethodGet, "unknown.localhost", "/")
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("request %d status = %d, want %d", i, resp.StatusCode, http.StatusServiceUnavailable)
+		}
+		var body struct {
+			Message string `json:"message"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || !strings.Contains(body.Message, "fault injection") {
+			t.Errorf("503 body is not the gateway error envelope: message=%q err=%v", body.Message, err)
+		}
+	}
+}

@@ -70,7 +70,8 @@ func (c *Command) Run(ctx context.Context) error {
 	)
 	if c.EnableDataPlane {
 		slog.Info("data plane listening", "addr", h.DataPlaneAddr(), "latency", c.DataPlaneLatency,
-			"rate_limit", core.RateLimitHint(c.DataPlaneRateLimit, c.DataPlaneRateLimitWindow, ""))
+			"rate_limit", core.RateLimitHint(c.DataPlaneRateLimit, c.DataPlaneRateLimitWindow, ""),
+			"fault", core.FaultHint(c.DataPlaneFault))
 	}
 	slog.Info("to use with sacloud-sdk-go",
 		core.LogArgs(core.WithTLSScheme(append(c.ClientEnv(), core.DummyCredentialEnv()...), c.TLS.Enabled()))...)

@@ -27,6 +27,7 @@ type Config struct {
 	DataPlaneLatency         time.Duration `help:"Artificial latency added to every data plane response" env:"MONITORINGSUITE_DATA_PLANE_LATENCY"`
 	DataPlaneRateLimit       float64       `help:"Data plane HTTP rate limit, shared across all its requests (events per --data-plane-rate-limit-window, 0 disables)" default:"0" env:"MONITORINGSUITE_DATA_PLANE_RATE_LIMIT"`
 	DataPlaneRateLimitWindow time.Duration `help:"Window for --data-plane-rate-limit (e.g. 1s, 1m)" default:"1s" env:"MONITORINGSUITE_DATA_PLANE_RATE_LIMIT_WINDOW"`
+	DataPlaneFault           []string      `help:"Inject faults into the data plane: CODE:RATE[:PHASE], repeatable — return HTTP status CODE (or drop the connection when CODE is 'reset') with probability RATE, before (default) or after running the handler" placeholder:"CODE:RATE[:PHASE]" env:"MONITORINGSUITE_DATA_PLANE_FAULT"`
 	NoStrict                 bool          `help:"Do not apply the real product's ingest limits to the data plane (write rate per storage, payload and line size, accepted timestamps); they apply by default" env:"MONITORINGSUITE_NO_STRICT" default:"false"`
 	DataPlaneDumpDir         string        `help:"Write each received telemetry payload as JSON to this directory (debugging); empty disables file dumps. Combine with --debug to also log payloads." env:"MONITORINGSUITE_DATA_PLANE_DUMP_DIR"`
 

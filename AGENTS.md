@@ -126,6 +126,8 @@ Records come back; goroutines, containers and external processes do not. Bring t
 - `core.FaultInjector` (`core/fault.go`) is built in `NewHandler` with the service's own error writer (`core.ParseFaultSpecs(cfg.Fault, core.WithFaultErrorWriter(...))`; nil when unconfigured, and `Middleware` on nil is a no-op). A service with two error envelopes builds two injectors (simplemq).
 - Config is per-service: `Fault []string` with `env:"<SERVICE>_FAULT"`, specs `CODE:RATE[:PHASE]` (see README).
 - Wrap it **outermost** in `routeTable()` — outside auth/rate-limit/validation — so a fault can mask a would-be 401/429/400. Inspection routes stay exempt.
+- A separate-listener in-process data plane adds `DataPlaneFault []string` (`env:"<SERVICE>_DATA_PLANE_FAULT"`) next to `DataPlaneRateLimit` and builds its own injector in `startDataPlane`, with the data plane's error shape (`core.PlainTextFaultError` where it answers with `http.Error`). It wraps the rate limiter, inside the latency wrap: `core.LatencyHandler(cfg.DataPlaneLatency, fault.Handler(core.RateLimitHandler(...)))` — no path exempt. Wherever `--data-plane-rate-limit` exists, so does `--data-plane-fault`. External data planes (versitygw) have neither.
+- A `before` fault never reaches the wrapped handler, so a data plane that logs its requests keeps it visible the same way as a rate-limit rejection: apigw applies the injector inside its request log, monitoringsuite logs the responses its recorder has marked `Faulted`.
 - Control plane only: separate-listener data planes are not fault-injected; same-port data planes are, because their routes go through `routeTable()`.
 
 ### OpenTelemetry tracing

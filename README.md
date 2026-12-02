@@ -264,7 +264,17 @@ kms:
     - "reset:0.02:after"
 ```
 
-An injected status is returned in the service's own error envelope with a `fault injection` message, and the request log records it (`reset` logs as status 499). When [tracing](#opentelemetry-tracing) is enabled, the request's span is annotated with `sakumock.fault.code` and `sakumock.fault.phase` (plus `sakumock.fault.replaced_status` for `after` faults), and a `reset` marks the span status as error — so an injected fault is distinguishable from a real one in traces. Faults fire before authentication, rate limiting, and validation — like an infrastructure failure, an injected fault can mask a would-be 401/429/400. They never apply to the mock-only `/_sakumock/` inspection endpoints, and in this iteration they cover control planes only (the separate-listener data planes — object storage S3, Monitoring Suite ingest, AppRun proxies, API Gateway — are not fault-injected).
+An injected status is returned in the service's own error envelope with a `fault injection` message, and the request log records it (`reset` logs as status 499). When [tracing](#opentelemetry-tracing) is enabled, the request's span is annotated with `sakumock.fault.code` and `sakumock.fault.phase` (plus `sakumock.fault.replaced_status` for `after` faults), and a `reset` marks the span status as error — so an injected fault is distinguishable from a real one in traces. Faults fire before authentication, rate limiting, and validation — like an infrastructure failure, an injected fault can mask a would-be 401/429/400. They never apply to the mock-only `/_sakumock/` inspection endpoints.
+
+`--fault` covers the control-plane API only. Services with a separate-listener in-process data plane — Monitoring Suite ingest, AppRun / AppRun Dedicated proxies, API Gateway — inject faults into it independently with `--data-plane-fault CODE:RATE[:PHASE]`, which takes the same specs and applies to every request to that listener, in the data plane's own error shape. An `after` fault lets the request through first: the Monitoring Suite ingest accepts the payload, a proxy forwards the request upstream, and the client still gets the fault. The object storage S3 data plane is served by versitygw, an external process, and has no `--data-plane-fault`.
+
+```bash
+# 10% of the telemetry writes fail with 503, 5% are accepted but answered with a dropped connection
+sakumock monitoringsuite --enable-data-plane --data-plane-fault 503:0.1 --data-plane-fault reset:0.05:after
+
+# Under sakumock all, use the service prefix
+sakumock all --monitoringsuite-enable-data-plane --monitoringsuite-data-plane-fault 503:0.1
+```
 
 ## TLS
 

@@ -23,6 +23,7 @@ type Config struct {
 	DataPlaneLatency         time.Duration `help:"Artificial latency added to every data plane response" env:"APPRUN_DEDICATED_DATA_PLANE_LATENCY"`
 	DataPlaneRateLimit       float64       `help:"Data plane HTTP rate limit, shared across all its requests (events per --data-plane-rate-limit-window, 0 disables)" default:"0" env:"APPRUN_DEDICATED_DATA_PLANE_RATE_LIMIT"`
 	DataPlaneRateLimitWindow time.Duration `help:"Window for --data-plane-rate-limit (e.g. 1s, 1m)" default:"1s" env:"APPRUN_DEDICATED_DATA_PLANE_RATE_LIMIT_WINDOW"`
+	DataPlaneFault           []string      `help:"Inject faults into the data plane: CODE:RATE[:PHASE], repeatable — return HTTP status CODE (or drop the connection when CODE is 'reset') with probability RATE, before (default) or after running the handler" placeholder:"CODE:RATE[:PHASE]" env:"APPRUN_DEDICATED_DATA_PLANE_FAULT"`
 
 	logger *slog.Logger
 	tls    core.TLSFiles
@@ -125,6 +126,8 @@ func NewHandler(cfg Config) (*Server, error) {
 		s.tlsEnabled = cfg.tls.Enabled()
 		dp, err := startDataPlane(cfg, s.docker, s.store, logger)
 		if err != nil {
+			// Stop the monitor goroutine the manager has started.
+			s.docker.Close()
 			return nil, err
 		}
 		s.dp = dp

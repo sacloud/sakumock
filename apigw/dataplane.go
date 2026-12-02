@@ -33,6 +33,8 @@ type dataPlane struct {
 	// rateLimiter is the --data-plane-rate-limit bucket shared by every
 	// request to this listener; nil when unlimited.
 	rateLimiter *core.RateLimiter
+	// fault is the --data-plane-fault injector; nil when disabled.
+	fault *core.FaultInjector
 	// scheme is the protocol this listener serves ("https" when the shared
 	// TLS files are set), used for URLs built from the request and
 	// X-Forwarded-Proto. Routes are https-only per the spec; a plain-http
@@ -57,6 +59,10 @@ type cachedTransport struct {
 }
 
 func startDataPlane(cfg Config, store *MemoryStore, logger *slog.Logger) (*dataPlane, error) {
+	fault, err := core.ParseFaultSpecs(cfg.DataPlaneFault, core.WithFaultErrorWriter(writeError))
+	if err != nil {
+		return nil, fmt.Errorf("data plane fault: %w", err)
+	}
 	ln, err := net.Listen("tcp", cfg.DataPlaneAddr)
 	if err != nil {
 		return nil, fmt.Errorf("data plane listen: %w", err)
@@ -77,6 +83,7 @@ func startDataPlane(cfg Config, store *MemoryStore, logger *slog.Logger) (*dataP
 		pendingLogins: make(map[string]pendingLogin),
 		sessions:      make(map[string]gwSession),
 		s3Clients:     make(map[string]*cachedS3Client),
+		fault:         fault,
 		rateLimiter: core.NewRateLimiter(cfg.DataPlaneRateLimit,
 			core.WithRateLimitWindow(cfg.DataPlaneRateLimitWindow),
 			core.WithRateLimitErrorWriter(writeError)),
@@ -126,10 +133,12 @@ type matchResult struct {
 func (dp *dataPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rw := core.NewResponseRecorder(w)
 
-	// The limiter sits inside the request log, so a rejected request is logged
-	// like any other response.
+	// The fault injector and the limiter sit inside the request log, so an
+	// injected fault and a rejected request are logged like any other
+	// response. Fault injection is outermost: like an infrastructure failure,
+	// an injected fault can mask a would-be 429.
 	var m *matchResult
-	dp.rateLimiter.Middleware(core.GlobalKey(), func(w http.ResponseWriter, r *http.Request) {
+	dp.fault.Middleware(dp.rateLimiter.Middleware(core.GlobalKey(), func(w http.ResponseWriter, r *http.Request) {
 		m = dp.match(w, r)
 		switch {
 		case m == nil:
@@ -139,7 +148,7 @@ func (dp *dataPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case dp.authorize(w, r, m):
 			dp.proxy(w, r, m)
 		}
-	})(rw, r)
+	}))(rw, r)
 
 	args := core.RequestLogArgs(r, rw, "host", r.Host)
 	if m != nil {

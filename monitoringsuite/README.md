@@ -36,6 +36,7 @@ sakumock-monitoringsuite
 | `--data-plane-latency` | `MONITORINGSUITE_DATA_PLANE_LATENCY` | `0` | Artificial latency added to every data plane response (e.g. `500ms`, `2s`) |
 | `--data-plane-rate-limit` | `MONITORINGSUITE_DATA_PLANE_RATE_LIMIT` | `0` | HTTP rate limit shared across all data plane requests (events per `--data-plane-rate-limit-window`, `0` disables). Excess requests get `429 Too Many Requests` with a `Retry-After` header |
 | `--data-plane-rate-limit-window` | `MONITORINGSUITE_DATA_PLANE_RATE_LIMIT_WINDOW` | `1s` | Window for `--data-plane-rate-limit` (e.g. `1s`, `1m`) |
+| `--data-plane-fault` | `MONITORINGSUITE_DATA_PLANE_FAULT` | (none) | Inject faults into the data plane: `CODE:RATE[:PHASE]`, repeatable (see [Fault Injection](../README.md#fault-injection)) |
 | `--no-strict` | `MONITORINGSUITE_NO_STRICT` | `false` | Do not apply the real product's ingest limits to the data plane (see [Ingest limits](#ingest-limits)); they apply by default |
 | `--data-plane-dump-dir` | `MONITORINGSUITE_DATA_PLANE_DUMP_DIR` | (none) | Write each received payload as JSON to this directory; empty disables file dumps. Combine with `--debug` to also log payloads |
 

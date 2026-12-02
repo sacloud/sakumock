@@ -211,6 +211,10 @@ type dataPlane struct {
 }
 
 func startDataPlane(cfg Config, docker *DockerManager, store *MemoryStore, logger *slog.Logger) (*dataPlane, error) {
+	fault, err := core.ParseFaultSpecs(cfg.DataPlaneFault, core.WithFaultErrorWriter(core.PlainTextFaultError))
+	if err != nil {
+		return nil, fmt.Errorf("data plane fault: %w", err)
+	}
 	ln, err := net.Listen("tcp", cfg.DataPlaneAddr)
 	if err != nil {
 		return nil, fmt.Errorf("data plane listen: %w", err)
@@ -223,8 +227,10 @@ func startDataPlane(cfg Config, docker *DockerManager, store *MemoryStore, logge
 		logger:   logger,
 	}
 
-	dp.server = &http.Server{Handler: core.TraceHandler(cfg.Name(), core.LatencyHandler(cfg.DataPlaneLatency,
-		core.RateLimitHandler(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, core.PlainTextRateLimitError, dp.handler())))}
+	// Fault injection outermost: like an infrastructure failure, an injected
+	// fault can mask a would-be 429.
+	dp.server = &http.Server{Handler: core.TraceHandler(cfg.Name(), core.LatencyHandler(cfg.DataPlaneLatency, fault.Handler(
+		core.RateLimitHandler(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, core.PlainTextRateLimitError, dp.handler()))))}
 	go func() {
 		if err := core.ServeListener(dp.server, ln, cfg.tls); err != nil && err != http.ErrServerClosed {
 			logger.Error("data plane serve error", "error", err)

@@ -147,7 +147,27 @@ func (fi *FaultInjector) Middleware(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// Handler wraps every request to h with fault injection (the
+// --data-plane-fault flag). A nil injector returns h unchanged. Unlike a
+// control plane's per-route Middleware no path is exempt: a data plane serves
+// user paths.
+func (fi *FaultInjector) Handler(h http.Handler) http.Handler {
+	if fi == nil {
+		return h
+	}
+	return fi.Middleware(h.ServeHTTP)
+}
+
+// PlainTextFaultError is a FaultErrorWriter answering in plain text, for data
+// planes whose own errors are plain text (http.Error).
+func PlainTextFaultError(w http.ResponseWriter, status int, message string) {
+	http.Error(w, message, status)
+}
+
 func (fi *FaultInjector) inject(rule faultRule, w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+	if rec, ok := w.(*ResponseRecorder); ok {
+		rec.Faulted = true
+	}
 	// Mark the request's span so an injected fault is distinguishable from a
 	// real error in traces. With tracing off the span is a no-op.
 	span := trace.SpanFromContext(r.Context())

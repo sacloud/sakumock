@@ -314,3 +314,38 @@ func TestMarkDropped(t *testing.T) {
 		t.Errorf("unexpected error body: %q", got)
 	}
 }
+
+func TestFaultInjectorHandler(t *testing.T) {
+	// No path is exempt on a data plane.
+	fi, err := core.ParseFaultSpecs([]string{"503:1"}, core.WithFaultErrorWriter(core.PlainTextFaultError))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	h := fi.Handler(http.HandlerFunc(okHandler))
+	for _, path := range []string{"/a", "/_sakumock/x"} {
+		rec := httptest.NewRecorder()
+		rw := core.NewResponseRecorder(rec)
+		h.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("%s: status = %d, want %d", path, rec.Code, http.StatusServiceUnavailable)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+			t.Errorf("%s: Content-Type = %q, want text/plain", path, ct)
+		}
+		if !strings.Contains(rec.Body.String(), "fault injection") {
+			t.Errorf("%s: body = %q, want a fault injection message", path, rec.Body.String())
+		}
+		if !rw.Faulted {
+			t.Errorf("%s: the response recorder is not marked as faulted", path)
+		}
+	}
+
+	// A nil injector leaves the handler as it is.
+	var disabled *core.FaultInjector
+	rec := httptest.NewRecorder()
+	rw := core.NewResponseRecorder(rec)
+	disabled.Handler(http.HandlerFunc(okHandler)).ServeHTTP(rw, httptest.NewRequest(http.MethodGet, "/a", nil))
+	if rec.Code != http.StatusOK || rw.Faulted {
+		t.Errorf("disabled: status = %d, faulted = %v, want 200 and false", rec.Code, rw.Faulted)
+	}
+}

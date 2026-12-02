@@ -16,7 +16,10 @@ const maxErrorBodyLog = 2048
 // was. The reason otherwise only reaches the client.
 type ResponseRecorder struct {
 	http.ResponseWriter
-	Status  int
+	Status int
+	// Faulted reports that the response is an injected fault, for a request
+	// log that covers only some responses.
+	Faulted bool
 	errBody bytes.Buffer
 }
 

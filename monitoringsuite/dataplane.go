@@ -58,6 +58,10 @@ func startDataPlane(cfg Config, logger *slog.Logger) (*dataPlane, error) {
 			return nil, fmt.Errorf("create data plane dump dir %q: %w", cfg.DataPlaneDumpDir, err)
 		}
 	}
+	fault, err := core.ParseFaultSpecs(cfg.DataPlaneFault, core.WithFaultErrorWriter(core.PlainTextFaultError))
+	if err != nil {
+		return nil, fmt.Errorf("data plane fault: %w", err)
+	}
 	ln, err := net.Listen("tcp", cfg.DataPlaneAddr)
 	if err != nil {
 		return nil, fmt.Errorf("data plane listen on %s: %w", cfg.DataPlaneAddr, err)
@@ -71,13 +75,17 @@ func startDataPlane(cfg Config, logger *slog.Logger) (*dataPlane, error) {
 	if !cfg.NoStrict {
 		dp.limits = productDataPlaneLimits()
 	}
-	limited := core.RateLimitHandler(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, core.PlainTextRateLimitError, dp.handler())
+	// Fault injection outermost: like an infrastructure failure, an injected
+	// fault can mask a would-be 429.
+	limited := fault.Handler(core.RateLimitHandler(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, core.PlainTextRateLimitError, dp.handler()))
 	// A rate-limited request is not logged by the ingest handlers (most never
 	// reach them), and nothing else answers 429, so the status identifies it.
+	// An injected fault is not logged by them either, or is logged as the
+	// success it replaced.
 	logged := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rw := core.NewResponseRecorder(w)
 		limited.ServeHTTP(rw, r)
-		if rw.Status == http.StatusTooManyRequests {
+		if rw.Faulted || rw.Status == http.StatusTooManyRequests {
 			logger.Info("data plane request", core.RequestLogArgs(r, rw)...)
 		}
 	})
@@ -94,6 +102,7 @@ func startDataPlane(cfg Config, logger *slog.Logger) (*dataPlane, error) {
 		"otlp_http", "POST /v1/{logs,traces}",
 		"latency", cfg.DataPlaneLatency,
 		"rate_limit", core.RateLimitHint(cfg.DataPlaneRateLimit, cfg.DataPlaneRateLimitWindow, ""),
+		"fault", core.FaultHint(cfg.DataPlaneFault),
 		"strict", !cfg.NoStrict,
 		"dump_dir", cfg.DataPlaneDumpDir,
 	)

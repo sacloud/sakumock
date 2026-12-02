@@ -36,6 +36,7 @@ sakumock-apprundedicated
 | `--data-plane-latency` | `APPRUN_DEDICATED_DATA_PLANE_LATENCY` | `0` | Artificial latency added to every data plane response (e.g. `500ms`, `2s`) |
 | `--data-plane-rate-limit` | `APPRUN_DEDICATED_DATA_PLANE_RATE_LIMIT` | `0` | HTTP rate limit shared across all data plane requests (events per `--data-plane-rate-limit-window`, `0` disables). Excess requests get `429 Too Many Requests` with a `Retry-After` header |
 | `--data-plane-rate-limit-window` | `APPRUN_DEDICATED_DATA_PLANE_RATE_LIMIT_WINDOW` | `1s` | Window for `--data-plane-rate-limit` (e.g. `1s`, `1m`) |
+| `--data-plane-fault` | `APPRUN_DEDICATED_DATA_PLANE_FAULT` | (none) | Inject faults into the data plane: `CODE:RATE[:PHASE]`, repeatable (see [Fault Injection](../README.md#fault-injection)) |
 
 (Under the unified binary these are prefixed, e.g. `--apprun-dedicated-enable-data-plane`.)
 

@@ -143,10 +143,12 @@ func (l *dataPlaneLimits) checkRemoteWrite(req *rwRequest, now time.Time) error 
 type otlpLine struct {
 	size     int
 	unixNano uint64 // 0 when the record carries no timestamp
+	// timeRequired rejects a line without a timestamp.
+	timeRequired bool
 }
 
-// checkLines rejects a log/trace request with an oversized line or a timestamp
-// outside the accepted range.
+// checkLines rejects a log/trace request with an oversized line, a timestamp
+// outside the accepted range or a missing timestamp where one is required.
 func (l *dataPlaneLimits) checkLines(lines []otlpLine, now time.Time) error {
 	if l == nil {
 		return nil
@@ -158,6 +160,10 @@ func (l *dataPlaneLimits) checkLines(lines []otlpLine, now time.Time) error {
 				fmt.Sprintf("line size %d bytes exceeds the limit of %d bytes", line.size, l.maxLine)}
 		}
 		if line.unixNano == 0 {
+			if line.timeRequired {
+				return &limitError{http.StatusBadRequest,
+					"log record has neither time_unix_nano nor observed_time_unix_nano"}
+			}
 			continue
 		}
 		ts := time.Unix(0, int64(line.unixNano))
@@ -171,7 +177,8 @@ func (l *dataPlaneLimits) checkLines(lines []otlpLine, now time.Time) error {
 }
 
 // logLines lists the log records of an OTLP logs payload. A record without a
-// time falls back to its observed time, as OTLP defines.
+// time falls back to its observed time, as OTLP defines, and the real product
+// stores it at that time. It answers 400 to a record with neither.
 func logLines(m proto.Message) []otlpLine {
 	var lines []otlpLine
 	for _, rl := range m.(*logspb.LogsData).GetResourceLogs() {
@@ -183,7 +190,7 @@ func logLines(m proto.Message) []otlpLine {
 				if ts == 0 {
 					ts = rec.GetObservedTimeUnixNano()
 				}
-				lines = append(lines, otlpLine{size: inherited + proto.Size(rec), unixNano: ts})
+				lines = append(lines, otlpLine{size: inherited + proto.Size(rec), unixNano: ts, timeRequired: true})
 			}
 		}
 	}

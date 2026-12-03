@@ -127,7 +127,7 @@ The data plane applies the ingest limits [published for the real product](https:
 | Accepted timestamps | up to 48 hours in the future | 72 hours in the past to 1 hour in the future | `400` |
 
 - The rate limits are per storage. The real product has an endpoint per storage; the mock serves every storage on one listener and does not authenticate, so the `Authorization` header (the storage's access key) identifies the storage, and requests without one share a bucket. Metrics, logs and traces never share a bucket.
-- A request that breaks a limit is rejected as a whole; nothing in it is ingested. A log record without `time_unix_nano` is checked by its `observed_time_unix_nano`, a span by its start time, and a record with no timestamp at all is accepted.
+- A request that breaks a limit is rejected as a whole; nothing in it is ingested. A log record without `time_unix_nano` is checked by its `observed_time_unix_nano` (the real product stores it at that time), and one with neither is rejected with `400`, as the real product does. A span is checked by its start time; one without a start time is accepted.
 - The manual publishes the limits but not how a violation is answered, so the status codes above are the mock's choice. Label and attribute limits are not published and not applied.
 - A `429` for these limits carries no `Retry-After` header, as in the real product.
 - `--data-plane-rate-limit` is independent of these: one bucket for the whole listener, checked first, and its `429` does carry `Retry-After`.

@@ -234,12 +234,34 @@ func TestDataPlaneStrictLimits(t *testing.T) {
 			ok:     http.StatusOK,
 		},
 		{
-			name: "log without a timestamp is accepted",
+			name: "log with only an observed timestamp is accepted",
+			path: "/v1/logs",
+			body: func(t *testing.T) []byte {
+				rec := logRecord("observed", time.Time{})
+				rec.ObservedTimeUnixNano = uint64(now.UnixNano())
+				return logsBody(t, rec)
+			},
+			strict: http.StatusOK,
+			ok:     http.StatusOK,
+		},
+		{
+			name: "log with only an observed timestamp older than 72h",
+			path: "/v1/logs",
+			body: func(t *testing.T) []byte {
+				rec := logRecord("observed-old", time.Time{})
+				rec.ObservedTimeUnixNano = uint64(now.Add(-73 * time.Hour).UnixNano())
+				return logsBody(t, rec)
+			},
+			strict: http.StatusBadRequest,
+			ok:     http.StatusOK,
+		},
+		{
+			name: "log without any timestamp",
 			path: "/v1/logs",
 			body: func(t *testing.T) []byte {
 				return logsBody(t, logRecord("untimed", time.Time{}))
 			},
-			strict: http.StatusOK,
+			strict: http.StatusBadRequest,
 			ok:     http.StatusOK,
 		},
 		{

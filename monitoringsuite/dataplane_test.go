@@ -87,7 +87,9 @@ func TestDataPlaneIngestAndDump(t *testing.T) {
 	logs := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 		ScopeLogs: []*logspb.ScopeLogs{{
 			LogRecords: []*logspb.LogRecord{{
-				Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "hello-from-test"}},
+				// A log record needs a timestamp to be accepted.
+				TimeUnixNano: uint64(time.Now().UnixNano()),
+				Body:         &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "hello-from-test"}},
 			}},
 		}},
 	}}}

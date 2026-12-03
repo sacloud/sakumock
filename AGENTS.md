@@ -154,6 +154,13 @@ Opt-in (`sakumock all --enable-service-link`), `sakumock all`-only: services for
 
 Use `github.com/google/uuid` (`uuid.NewString()` for v4, `uuid.NewV7()` when time-ordered); never hand-roll with `crypto/rand` + `fmt.Sprintf`. The switch to the standard `uuid` package (Go 1.27+) is planned for when Go 1.26 support is dropped; see `docs/std-uuid-migration.md`.
 
+### SRN (Sakura resource name)
+
+- Use the SDK's `github.com/sacloud/sacloud-sdk-go/srn` package (`srn.SRN`, `srn.Parse`, `SRN.String()`) to parse and build SRNs; never split or concatenate `srnv1:...` strings by hand.
+- What the SDK does not provide stays in the service that needs it: the resource type identifiers (`sakura.networking-suite.subnet`, ...) and the mapping between a zone or region code and the SRN location (`sakura-is1c`). networkingsuite is the only service using SRNs so far (`networkingsuite/ipam.go`). When a second service needs them, move the shared part to `core` instead of copying it; if the SDK starts providing it, switch to the SDK and delete ours.
+- A reference to another resource is resolved by its full SRN: wrong resource type or malformed is the service's 400, an SRN naming no existing resource (a wrong location included) is its 404.
+- A resource owned by a service sakumock does not mock (e.g. `sakura.iaas.interface`) is accepted by its SRN without a lookup; say so in the service README.
+
 ### Go version policy
 
 - Support one version behind the latest stable Go release (e.g., if Go 1.27 is the latest, CI tests 1.26 and 1.27 and the other jobs run on 1.26); do not depend on features only in the latest.

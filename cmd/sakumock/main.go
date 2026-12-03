@@ -17,6 +17,7 @@ import (
 	"github.com/sacloud/sakumock/iam"
 	"github.com/sacloud/sakumock/kms"
 	"github.com/sacloud/sakumock/monitoringsuite"
+	"github.com/sacloud/sakumock/networkingsuite"
 	"github.com/sacloud/sakumock/objectstorage"
 	"github.com/sacloud/sakumock/secretmanager"
 	"github.com/sacloud/sakumock/securitycontrol"
@@ -48,6 +49,7 @@ type CLI struct {
 	Seg                seg.Command                `cmd:"" name:"seg" help:"Service Endpoint Gateway mock server"`
 	Addon              addon.Command              `cmd:"" name:"addon" help:"Add-on mock server"`
 	SecurityControl    securitycontrol.Command    `cmd:"" name:"security-control" help:"Security Control mock server"`
+	NetworkingSuite    networkingsuite.Command    `cmd:"" name:"networking-suite" help:"Networking Suite mock server"`
 
 	Version kong.VersionFlag `help:"Show version" short:"v"`
 }

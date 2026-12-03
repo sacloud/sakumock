@@ -150,6 +150,13 @@ func TestSubnetGroupRange(t *testing.T) {
 	for _, cidr := range []string{"10.0.0.0/16", "172.31.255.240/28", "192.168.0.0/16", "100.64.0.0/20"} {
 		createGroup(t, client, cidr)
 	}
+	// A region code that could not be part of an SRN is refused.
+	for _, region := range []string{"", "is1:bad", strings.Repeat("x", 30)} {
+		_, err := op.Create(t.Context(), v1.CreateSubnetGroup{
+			Name: "g", Description: "d", IPv4AddressRangeCIDR: "10.0.0.0/16", Region: v1.Region{Code: region},
+		})
+		wantStatus(t, fmt.Sprintf("create group in region %q", region), err, http.StatusBadRequest)
+	}
 }
 
 func TestSubnetLifecycle(t *testing.T) {
@@ -213,6 +220,8 @@ func TestSubnetLifecycle(t *testing.T) {
 	wantStatus(t, "subnet wider than the group", create("10.0.0.0/16", "is1c", g.SRN), http.StatusBadRequest)
 	wantStatus(t, "subnet narrower than /28", create("10.0.2.0/29", "is1c", g.SRN), http.StatusBadRequest)
 	wantStatus(t, "zone of another region", create("10.0.2.0/24", "tk1b", g.SRN), http.StatusBadRequest)
+	wantStatus(t, "zone suffix that is not a letter", create("10.0.2.0/24", "is1:", g.SRN), http.StatusBadRequest)
+	wantStatus(t, "region as a zone", create("10.0.2.0/24", "is1", g.SRN), http.StatusBadRequest)
 	wantStatus(t, "unknown group", create("10.0.2.0/24", "is1c", "srnv1:sakura-is1:"+ns.KindSubnetGroup+":1"), http.StatusNotFound)
 	wantStatus(t, "group SRN of another region", create("10.0.2.0/24", "is1c", strings.Replace(g.SRN, "sakura-is1", "sakura-tk1", 1)), http.StatusNotFound)
 	wantStatus(t, "SRN of another kind", create("10.0.2.0/24", "is1c", sn.SRN), http.StatusBadRequest)

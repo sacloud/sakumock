@@ -3,7 +3,6 @@ package networkingsuite
 import (
 	"encoding/json"
 	"fmt"
-	"net/netip"
 )
 
 // storeSnapshot is the store's form in the state file (--state-dir).
@@ -53,16 +52,22 @@ func (s *MemoryStore) Restore(data []byte) error {
 		if g == nil || g.ID != id {
 			return fmt.Errorf("subnet group %q: record is missing or has a different id", id)
 		}
-		if _, err := netip.ParsePrefix(g.CIDR); err != nil {
+		if _, err := parseSubnetGroupRange(g.CIDR); err != nil {
 			return fmt.Errorf("subnet group %q: %w", id, err)
+		}
+		if !validLocation(g.Region) {
+			return fmt.Errorf("subnet group %q: %q is not a region code", id, g.Region)
 		}
 	}
 	for id, sn := range snap.Subnets {
 		if sn == nil || sn.ID != id {
 			return fmt.Errorf("subnet %q: record is missing or has a different id", id)
 		}
-		if _, err := netip.ParsePrefix(sn.CIDR); err != nil {
+		if _, err := parseRange(sn.CIDR); err != nil {
 			return fmt.Errorf("subnet %q: %w", id, err)
+		}
+		if !validLocation(sn.Zone) {
+			return fmt.Errorf("subnet %q: %q is not a zone code", id, sn.Zone)
 		}
 		if g, ok := snap.SubnetGroups[sn.SubnetGroupID]; !ok || g.Region != sn.Region {
 			return fmt.Errorf("subnet %q: subnet group %q is not in the snapshot", id, sn.SubnetGroupID)

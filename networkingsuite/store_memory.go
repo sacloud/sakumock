@@ -60,8 +60,8 @@ func sorted[T any](m map[string]*T, keep func(*T) bool) []T {
 
 // CreateSubnetGroup stores a new subnet group.
 func (s *MemoryStore) CreateSubnetGroup(in SubnetGroupInput) (SubnetGroup, error) {
-	if in.Region == "" {
-		return SubnetGroup{}, fmt.Errorf("%w: Region.Code is empty", ErrInvalid)
+	if !validLocation(in.Region) {
+		return SubnetGroup{}, fmt.Errorf("%w: %q is not a region code", ErrInvalid, in.Region)
 	}
 	p, err := parseSubnetGroupRange(in.CIDR)
 	if err != nil {

@@ -141,10 +141,19 @@ func parseSRN(s, kind string) (location, id string, err error) {
 	return location, parsed.ID, nil
 }
 
+// validLocation reports whether a zone or region code can be the location of
+// an SRN: the SRN built from it must parse back to the same code, which rules
+// out an empty code, one containing the SRN separator and one too long. The
+// codes are not checked against the zones the real service is offered in, so
+// the mock keeps working as zones are added.
+func validLocation(code string) bool {
+	location, id, err := parseSRN(formatSRN(code, KindSubnet, "1"), KindSubnet)
+	return err == nil && location == code && id == "1"
+}
+
 // zoneInRegion reports whether a zone code belongs to a region: a zone is
-// named after its region plus one letter (is1c is in is1). The codes
-// themselves are not checked against the zones the real service is offered
-// in, so the mock keeps working as zones are added.
+// named after its region plus one lowercase letter (is1c is in is1).
 func zoneInRegion(zone, region string) bool {
-	return region != "" && len(zone) == len(region)+1 && strings.HasPrefix(zone, region)
+	suffix, ok := strings.CutPrefix(zone, region)
+	return ok && region != "" && len(suffix) == 1 && suffix[0] >= 'a' && suffix[0] <= 'z'
 }

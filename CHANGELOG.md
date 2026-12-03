@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.16.2](https://github.com/sacloud/sakumock/compare/v0.16.1...v0.16.2) - 2026-12-03
+
+### Other Changes
+- Reject log records without any timestamp on the ingest data plane by @fujiwara in https://github.com/sacloud/sakumock/pull/291
+
 ## [v0.16.1](https://github.com/sacloud/sakumock/compare/v0.16.0...v0.16.1) - 2026-12-02
 
 ### Other Changes

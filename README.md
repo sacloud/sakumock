@@ -28,6 +28,7 @@ Under `sakumock all` every control plane shares one listener (`127.0.0.1:18000` 
 | [seg](seg/) | `/seg` | 18093 | `github.com/sacloud/sakumock/seg` | Service Endpoint Gateway control-plane API |
 | [addon](addon/) | `/addon` | 18094 | `github.com/sacloud/sakumock/addon` | Add-on API (AI / CDN / security / data analytics resources) |
 | [securitycontrol](securitycontrol/) | `/security-control` | 18095 | `github.com/sacloud/sakumock/securitycontrol` | Security Control API (activation, evaluation rules, automated actions) |
+| [networkingsuite](networkingsuite/) | `/networking-suite` | 18096 | `github.com/sacloud/sakumock/networkingsuite` | Networking Suite API (subnet groups, subnets, interface connections, addresses) |
 
 ## Quick Start
 

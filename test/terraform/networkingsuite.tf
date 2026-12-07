@@ -30,3 +30,25 @@ data "sakura_networking_suite_subnet" "test" {
   name             = sakura_networking_suite_subnet.test.name
   subnet_group_srn = sakura_networking_suite_subnet_group.test.srn
 }
+
+# A service endpoint gateway address, at a given address and at the lowest free
+# one.
+resource "sakura_networking_suite_address" "specified" {
+  subnet_srn = sakura_networking_suite_subnet.test.srn
+  ip_address = "10.0.0.10"
+}
+
+resource "sakura_networking_suite_address" "auto" {
+  subnet_srn = sakura_networking_suite_subnet.test.srn
+}
+
+data "sakura_networking_suite_address" "by_srn" {
+  srn = sakura_networking_suite_address.specified.srn
+}
+
+# The ephemeral address of the interface connection, looked up by IP address
+# within its subnet.
+data "sakura_networking_suite_address" "by_ip" {
+  ip_address = sakura_networking_suite_interface_connection.test.ephemeral_ipv4_address
+  subnet_srn = sakura_networking_suite_subnet.test.srn
+}

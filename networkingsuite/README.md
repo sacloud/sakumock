@@ -46,7 +46,7 @@ export SAKURA_ACCESS_TOKEN_SECRET=dummy
 
 The real endpoint carries the zone in its URL (`.../cloud/zone/is1c/api/cloud/1.1/`); with the override set the client sends no zone at all, so the mock takes regions and zones from the request bodies (`Region.Code`, `Zone.Code`) and serves every zone from one endpoint.
 
-The Terraform provider (`sakura_networking_suite_subnet_group`, `sakura_networking_suite_subnet`, `sakura_networking_suite_interface_connection`) uses the same client and override.
+The Terraform provider (`sakura_networking_suite_subnet_group`, `sakura_networking_suite_subnet`, `sakura_networking_suite_interface_connection`, `sakura_networking_suite_address`) uses the same client and override.
 
 ## Library usage
 

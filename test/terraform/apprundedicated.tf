@@ -30,9 +30,8 @@ resource "sakura_apprun_dedicated_version" "test" {
     }
   }]
   env_vars = [{
-    key    = "FOO"
-    value  = "bar"
-    secret = false
+    key   = "FOO"
+    value = "bar"
   }]
 }
 

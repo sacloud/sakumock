@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.17.0](https://github.com/sacloud/sakumock/compare/v0.16.1...v0.17.0) - 2026-12-07
+
+### 🚀 New Features
+- Add the Networking Suite mock (networkingsuite) by @fujiwara in https://github.com/sacloud/sakumock/pull/290
+### Other Changes
+- Reject log records without any timestamp on the ingest data plane by @fujiwara in https://github.com/sacloud/sakumock/pull/291
+- Update dependencies by @fujiwara in https://github.com/sacloud/sakumock/pull/299
+
 ## [v0.16.1](https://github.com/sacloud/sakumock/compare/v0.16.0...v0.16.1) - 2026-12-02
 
 ### Other Changes

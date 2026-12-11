@@ -36,6 +36,10 @@ const (
 	leafValidity = 365 * 24 * time.Hour
 )
 
+// keyCurve is the curve of every generated key, the CA's and the server
+// certificate's.
+var keyCurve = elliptic.P384()
+
 // TLSAuto makes sakumock generate the certificate it serves with: a private
 // CA, which clients are told to trust, and a server certificate signed by it.
 // It is the alternative to handing over a certificate with TLSFiles.
@@ -106,8 +110,9 @@ func (a TLSAuto) ClientEnv() []EnvVar {
 // skipped). It returns the certificate/key pair
 // to serve with and a cleanup removing those two files; the CA files stay.
 //
-// The CA is loaded from --tls-ca-dir when one is kept there and still covers
-// the names, and generated otherwise. Its Name Constraints permit only those
+// The keys are ECDSA P-384. The CA is loaded from --tls-ca-dir when one is
+// kept there, still covers the names and has a P-384 key, and generated
+// otherwise. Its Name Constraints permit only those
 // names, so a client that keeps trusting it cannot be served a certificate for
 // any other host. A CA file that cannot be read back is an error.
 func (a TLSAuto) Generate(hosts ...string) (TLSFiles, func(), error) {
@@ -175,7 +180,8 @@ type certAuthority struct {
 
 // loadCA returns the CA kept in --tls-ca-dir, or nil when there is none or it
 // has to be replaced: it would expire before a certificate issued now, its
-// Name Constraints do not permit every requested name, or its key and
+// Name Constraints do not permit every requested name, its key is on another
+// curve than keyCurve (a CA kept by an older sakumock), or its key and
 // certificate do not belong together.
 func (a TLSAuto) loadCA(names []string, ips []net.IP, now time.Time) (*certAuthority, error) {
 	if a.CADir == "" {
@@ -205,6 +211,10 @@ func (a TLSAuto) loadCA(names []string, ips []net.IP, now time.Time) (*certAutho
 		// A replacement interrupted between the two files: neither half is
 		// usable, so finish replacing it instead of failing every start.
 		slog.Warn("the kept CA key does not match its certificate; generating a new CA", "dir", a.CADir)
+		return nil, nil
+	}
+	if key.Curve != keyCurve {
+		slog.Info("the kept CA key is not "+keyCurve.Params().Name+"; generating a new CA", "dir", a.CADir, "curve", key.Curve.Params().Name)
 		return nil, nil
 	}
 	if cert.NotAfter.Before(now.Add(leafValidity)) || !permits(cert, names, ips) {
@@ -247,7 +257,7 @@ func constraintDomains(names []string) []string {
 }
 
 func newCA(names []string, ips []net.IP, now time.Time) (*certAuthority, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := newKey()
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +318,7 @@ func (ca *certAuthority) save(dir string) error {
 
 // issue writes a server certificate for names and ips, and its key, into dir.
 func (ca *certAuthority) issue(dir string, names []string, ips []net.IP, now time.Time) (TLSFiles, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := newKey()
 	if err != nil {
 		return TLSFiles{}, err
 	}
@@ -342,6 +352,12 @@ func (ca *certAuthority) issue(dir string, names []string, ips []net.IP, now tim
 		return TLSFiles{}, err
 	}
 	return files, nil
+}
+
+// newKey generates the key of the CA and of the server certificate: ECDSA on
+// keyCurve, signed with the matching SHA-384 by crypto/x509.
+func newKey() (*ecdsa.PrivateKey, error) {
+	return ecdsa.GenerateKey(keyCurve, rand.Reader)
 }
 
 func newSerial() (*big.Int, error) {

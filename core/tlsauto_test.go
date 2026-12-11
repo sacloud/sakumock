@@ -77,6 +77,13 @@ func TestTLSAutoGenerate(t *testing.T) {
 		t.Fatalf("generated pair does not load: %v", err)
 	}
 
+	if key, ok := pair.Leaf.PublicKey.(*ecdsa.PublicKey); !ok || key.Curve != elliptic.P384() {
+		t.Errorf("server certificate key = %T, want ECDSA P-384", pair.Leaf.PublicKey)
+	}
+	if got := pair.Leaf.SignatureAlgorithm; got != x509.ECDSAWithSHA384 {
+		t.Errorf("server certificate signature = %v, want ECDSA-SHA384", got)
+	}
+
 	caPEM, err := os.ReadFile(a.CACertPath())
 	if err != nil {
 		t.Fatal(err)
@@ -188,6 +195,61 @@ func TestTLSAutoKeepsCA(t *testing.T) {
 	generate()
 	if bytes.Equal(first, readCA()) {
 		t.Error("the CA was kept although it does not permit the added name")
+	}
+}
+
+// A CA kept by a sakumock that generated P-256 keys is replaced by a P-384
+// one, although it still covers the names.
+func TestTLSAutoReplacesP256CA(t *testing.T) {
+	a := TLSAuto{Auto: true, CADir: t.TempDir()}
+	names, ips := a.subjects(nil)
+	now := time.Now()
+	current, err := newCA(names, ips, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := *current.cert
+	tmpl.SignatureAlgorithm = x509.UnknownSignatureAlgorithm
+	tmpl.PublicKey = &key.PublicKey
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (&certAuthority{cert: old, key: key}).save(a.CADir); err != nil {
+		t.Fatal(err)
+	}
+	if ca, err := a.loadCA(names, ips, now); err != nil || ca != nil {
+		t.Fatalf("loadCA kept a P-256 CA (ca %v, err %v)", ca != nil, err)
+	}
+
+	files, cleanup, err := a.Generate()
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	defer cleanup()
+	ca, err := a.loadCA(names, ips, now)
+	if err != nil || ca == nil {
+		t.Fatalf("the replaced CA does not load (err %v)", err)
+	}
+	if ca.key.Curve != elliptic.P384() || ca.cert.SignatureAlgorithm != x509.ECDSAWithSHA384 {
+		t.Errorf("replaced CA: curve %s, signature %v; want P-384, ECDSA-SHA384", ca.key.Curve.Params().Name, ca.cert.SignatureAlgorithm)
+	}
+	pair, err := tls.LoadX509KeyPair(files.CertFile, files.KeyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(ca.cert)
+	if _, err := pair.Leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: "localhost"}); err != nil {
+		t.Errorf("certificate does not verify against the replaced CA: %v", err)
 	}
 }
 

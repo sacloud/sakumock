@@ -31,7 +31,7 @@ func TestTerraformEndToEnd(t *testing.T) {
 // `sakumock all --per-service-ports`, each service on its own free port passed
 // via its prefixed --<service>-addr flag.
 func TestTerraformEndToEndPerServicePorts(t *testing.T) {
-	addrs := freeAddrs(t, 17)
+	addrs := freeAddrs(t, 18)
 	flags := []string{
 		"--per-service-ports",
 		"--simplemq-addr", addrs[0],
@@ -51,6 +51,7 @@ func TestTerraformEndToEndPerServicePorts(t *testing.T) {
 		"--addon-addr", addrs[14],
 		"--security-control-addr", addrs[15],
 		"--networking-suite-addr", addrs[16],
+		"--simpleai-addr", addrs[17],
 	}
 	runEndToEnd(t, flags, addrs)
 }

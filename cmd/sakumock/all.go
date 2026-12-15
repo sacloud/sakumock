@@ -26,6 +26,7 @@ import (
 	"github.com/sacloud/sakumock/secretmanager"
 	"github.com/sacloud/sakumock/securitycontrol"
 	"github.com/sacloud/sakumock/seg"
+	"github.com/sacloud/sakumock/simpleai"
 	"github.com/sacloud/sakumock/simplemq"
 	"github.com/sacloud/sakumock/simplenotification"
 	"github.com/sacloud/sakumock/workflows"
@@ -57,6 +58,7 @@ type serviceConfigs struct {
 	Addon              addon.Config              `embed:"" prefix:"addon-"`
 	SecurityControl    securitycontrol.Config    `embed:"" prefix:"security-control-"`
 	NetworkingSuite    networkingsuite.Config    `embed:"" prefix:"networking-suite-"`
+	Simpleai           simpleai.Config           `embed:"" prefix:"simpleai-"`
 
 	// TLS is one common certificate/key pair applied to every service's listeners
 	// (control plane and data plane). When both files are set, all listeners serve
@@ -89,7 +91,7 @@ func (c *serviceConfigs) validateTLS() error {
 }
 
 func (c *serviceConfigs) configs() []core.ServiceConfig {
-	return []core.ServiceConfig{c.Simplemq, c.Kms, c.Secretmanager, c.Simplenotification, c.Monitoringsuite, c.Eventbus, c.Objectstorage, c.Iam, c.Apprun, c.ApprunDedicated, c.Workflows, c.Apigw, c.Cloudhsm, c.Seg, c.Addon, c.SecurityControl, c.NetworkingSuite}
+	return []core.ServiceConfig{c.Simplemq, c.Kms, c.Secretmanager, c.Simplenotification, c.Monitoringsuite, c.Eventbus, c.Objectstorage, c.Iam, c.Apprun, c.ApprunDedicated, c.Workflows, c.Apigw, c.Cloudhsm, c.Seg, c.Addon, c.SecurityControl, c.NetworkingSuite, c.Simpleai}
 }
 
 // AllCmd runs every mock service together in a single process, all control
@@ -205,7 +207,7 @@ func (c *AllCmd) build() ([]serviceInstance, error) {
 }
 
 func (c *AllCmd) debug() bool {
-	return c.Debug || c.Simplemq.Debug || c.Kms.Debug || c.Secretmanager.Debug || c.Simplenotification.Debug || c.Monitoringsuite.Debug || c.Eventbus.Debug || c.Objectstorage.Debug || c.Iam.Debug || c.Apprun.Debug || c.ApprunDedicated.Debug || c.Workflows.Debug || c.Apigw.Debug || c.Cloudhsm.Debug || c.Seg.Debug || c.Addon.Debug || c.SecurityControl.Debug || c.NetworkingSuite.Debug
+	return c.Debug || c.Simplemq.Debug || c.Kms.Debug || c.Secretmanager.Debug || c.Simplenotification.Debug || c.Monitoringsuite.Debug || c.Eventbus.Debug || c.Objectstorage.Debug || c.Iam.Debug || c.Apprun.Debug || c.ApprunDedicated.Debug || c.Workflows.Debug || c.Apigw.Debug || c.Cloudhsm.Debug || c.Seg.Debug || c.Addon.Debug || c.SecurityControl.Debug || c.NetworkingSuite.Debug || c.Simpleai.Debug
 }
 
 // Run starts every mock service and serves until ctx is canceled. If one

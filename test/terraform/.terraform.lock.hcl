@@ -2,25 +2,25 @@
 # Manual edits may be lost in future updates.
 
 provider "registry.terraform.io/sacloud/sakura" {
-  version     = "3.16.1"
+  version     = "3.17.0"
   constraints = "~> 3.0"
   hashes = [
-    "h1:3ovLY33xI2rUPOBYZbV7phrLRAz8rgCv2Qxn5zeblq4=",
-    "h1:DLN7mU+JPlZQ/ZIg3tpvD5SRUehzBpxglfNm0udISaY=",
-    "h1:R6N+XgehHJu7Ru9oAc3C/U8accl/dptISKX6PJVXR98=",
-    "h1:f2n4eZ9EJ3IIEStAnvDc9597OBQ2NO8qxKHOZaWnMiI=",
-    "h1:lHzC7+3eixwzORalEprMuv/PpT8HPuuo9V2uXCetEZA=",
-    "zh:0b66cffd23688386523cd19efe88d5a22d1461b40939628868337cb1868b557b",
-    "zh:0caabbaf5709c4e208860e09bd88a2ad197477b37659dd8354e9c51bc10de492",
-    "zh:17cd6443940dcd5c5b5d044e7636e34bbcfd9ab1b1ea7cf8ffe8a93d4e47cbdd",
-    "zh:35ab13806c9bbc319a07eaceaeedcb6a918a8084045071060e783db62ed0af2c",
-    "zh:4710d246e10cd0af8b4b10ba9f6e484991652f7a09297d664bd375c60108619f",
-    "zh:72e439e3a532e2db699cfc06d5d2410c183699414dc8d53325664917d336c489",
-    "zh:a5d812ae885a97ad4debeddda57fde60d4e822a7215f1bccfc3e63e8fbb7aee6",
-    "zh:aac688e61273f072e6b17cbdfbbb4244de66c72b40c16d0e70a90079555d47f3",
-    "zh:c076f0452df60c7264caa14ee03648e3e5125919d2e30f10f6f384a8a9aa8d7e",
-    "zh:e7c03e3680838f2f0328d723b73d6e7b8b665896172d0386f8c3f6b0f69e0259",
-    "zh:ed15bc1b0de1e41e13b5517740a6519ffd999c801895e961c5fd943f0865462c",
-    "zh:fd6034dd611d451e49c18a708028c280977b31cfeb3f248e2767fafb902e7d8e",
+    "h1:L3wWDTzQpRMhoF3l9Aqfnbw5/B4xUjo8Eu5iIOFYolw=",
+    "h1:W7z1uKjIkq4IpM6BQvUTy3OMI69VyjMzowKwcFIjJGI=",
+    "h1:WcnG0bM7HSMq0v8y9KBHxjjZPeHI07w8YQ5wYidXxos=",
+    "h1:iQXnaFEKH7jquVhEY6kwRro7pJ9n0P6YZEoOLn26QUY=",
+    "h1:soBhbExgPqal4gza6WND7smVyuBp7zzNQYpjH8B73Us=",
+    "zh:17fafdee13ddee38e5f7711f07f33d49acd4a1351174c8469684483c80d5fba4",
+    "zh:24a106bb9dabbc390f31fc324af5af8d2b694d1307d2d9fb7802231495bdbfea",
+    "zh:32883379fb1a5a22945da382f09df2bfecbe6180699069daeb30ab6a9b9c71b2",
+    "zh:396930dad6678829c152646b4d2d51963ad04af5702f8a3283963352c1a3c616",
+    "zh:4be13a6f7d011ea2891498b53e3e8ce409cfa908f3ab20197ad6ba3c9f36a024",
+    "zh:6be9b70ccd47876f719b0cd17ffcd7701059205c5d2d645eced055dd526f47fd",
+    "zh:922288c04ea7f3028138e1fa17282f7a578b75d109f9459b800894b9964c62b8",
+    "zh:94f155c5b87608881f01a8927c38e6bac2ba24349b5fdfc9b17d5abbae9da46b",
+    "zh:a6016371be2eeadfc4cd7f6a089e9894ee9c97803099b831efdb284bb0397ced",
+    "zh:c4d77e22d5ab8f515279275d69ccb6e59374f3dafc06bc590acbbe76b10ab944",
+    "zh:e10a374e8f14e3d7f08355d6aa667913fb04cfe6291c22a76d99d2e8686ddc96",
+    "zh:f15fd66b7600a5bc9ae9e264a496a0160c83e7471dccc3bb05b46dc74a537c65",
   ]
 }

@@ -111,7 +111,7 @@ func NewHandler(cfg Config) (*Server, error) {
 			}),
 		),
 		validator:     core.NewBodyValidator(bodySchemas, writeError, core.WithNonEmpty(bodyNonEmptyFields)),
-		respValidator: core.NewResponseValidator(responseSchemas, logger),
+		respValidator: core.NewResponseValidator(effectiveResponseSchemas, logger),
 	}
 	if cfg.idGen != nil {
 		s.store.ids = cfg.idGen

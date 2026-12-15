@@ -279,14 +279,17 @@ func TestRouteLifecycle(t *testing.T) {
 		t.Error("service delete with routes should fail")
 	}
 
-	// Authorization: initially disabled (empty response body).
+	// Authorization: initially disabled, with an empty group list.
 	extraOp := apigwsdk.NewRouteExtraOp(client, serviceID, routeID)
 	auth, err := extraOp.ReadAuthorization(ctx)
-	if err != nil {
-		t.Fatalf("read authorization: %v", err)
-	}
-	if auth.IsACLEnabled {
-		t.Error("ACL should be disabled initially")
+	if expectSDKGap(t, "read-disabled-authorization", err) {
+		raw := rawReadAuthorization(t, srv.TestURL(), serviceID.String(), routeID.String())
+		if raw.IsACLEnabled {
+			t.Error("ACL should be disabled initially")
+		}
+		if raw.Groups == nil || len(raw.Groups) != 0 {
+			t.Errorf("initial groups: got %v, want an empty list", raw.Groups)
+		}
 	}
 
 	group, err := apigwsdk.NewGroupOp(client).Create(ctx, &v1.Group{Name: v1.NewOptName("route_group")})

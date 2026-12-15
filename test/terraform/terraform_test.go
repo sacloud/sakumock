@@ -137,12 +137,20 @@ func runEndToEnd(t *testing.T, flags, waitAddrs []string) {
 }
 
 // knownSDKGaps lists fixture files whose resources fail only because the
-// provider's SDK cannot handle the portal-conformant mock behavior, each with
+// provider's SDK cannot handle what the mock answers (following the portal
+// spec, or the real API where it is known to break the spec), each with
 // the sakumock issue tracking it and a marker of the expected error. They are
 // left out of the main run and applied on their own, where the failure must
 // still reproduce; once one applies cleanly, remove its entry. The files stay
 // in place, so `sakumock docs terraform` keeps showing them.
-var knownSDKGaps = map[string]struct{ issue, marker string }{}
+var knownSDKGaps = map[string]struct{ issue, marker string }{
+	// A route with no group ACL reads as {"groups":[],"isACLEnabled":false},
+	// as the real API answers; the SDK rejects the empty group list.
+	"apigw.tf": {
+		issue:  "https://github.com/sacloud/sakumock/issues/308",
+		marker: "groups (array: len 0 less than minimum 1)",
+	},
+}
 
 // stageFixture copies the fixture files accepted by include (state and Go
 // files are never copied) into a fresh directory and returns it.

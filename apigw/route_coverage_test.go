@@ -11,5 +11,5 @@ import (
 var untestedRoutes = []string{}
 
 func TestMain(m *testing.M) {
-	coretest.RouteCoverageMain(m, responseSchemas, untestedRoutes)
+	coretest.RouteCoverageMain(m, effectiveResponseSchemas, untestedRoutes)
 }

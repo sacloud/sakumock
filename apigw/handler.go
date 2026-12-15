@@ -196,7 +196,7 @@ func (s *Server) handleDeleteRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 type routeAuthorizationBody struct {
-	RouteAuthorization *RouteAuthorizationConfig `json:"routeAuthorization,omitempty"`
+	RouteAuthorization RouteAuthorizationConfig `json:"routeAuthorization"`
 }
 
 // routeAuthorizationRequest is the RouteAuthorizationDetail oneOf: either
@@ -237,7 +237,13 @@ func (s *Server) handleGetRouteAuthorization(w http.ResponseWriter, r *http.Requ
 		s.writeStoreError(w, err)
 		return
 	}
-	writeEnvelope(w, http.StatusOK, routeAuthorizationBody{RouteAuthorization: rt.Authorization})
+	// The real API always returns routeAuthorization, with an empty group
+	// list while the ACL is disabled (see responseSpecDeviations).
+	body := routeAuthorizationBody{RouteAuthorization: RouteAuthorizationConfig{Groups: []RouteAuthorization{}}}
+	if rt.Authorization != nil {
+		body.RouteAuthorization = *rt.Authorization
+	}
+	writeEnvelope(w, http.StatusOK, body)
 }
 
 type requestTransformationBody struct {

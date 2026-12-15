@@ -49,6 +49,10 @@
       "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/seg-api.yaml"
     },
     {
+      "id": "simple-ai",
+      "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/simple-ai-api.yaml"
+    },
+    {
       "id": "simplemq-message",
       "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/simplemq-api.yaml"
     },
@@ -155,6 +159,12 @@
       "name": "Service Endpoint Gateway",
       "local": "seg/openapi/openapi.yaml",
       "source": "seg"
+    },
+    {
+      "id": "simpleai",
+      "name": "Simple AI",
+      "local": "simpleai/openapi/openapi.yaml",
+      "source": "simple-ai"
     },
     {
       "id": "simplemq-message",

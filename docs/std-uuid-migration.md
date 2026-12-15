@@ -47,5 +47,5 @@ support is dropped.
 
 Run `grep -rl '"github.com/google/uuid"' --include='*.go' .` for the
 up-to-date list. At the time of writing these import it: addon, apigw (store and
-tests), apprun, apprundedicated, iam, monitoringsuite, objectstorage, simplemq,
-workflows (`expr/funcs.go`).
+tests), apprun, apprundedicated, iam, monitoringsuite, objectstorage, simpleai,
+simplemq, workflows (`expr/funcs.go`).

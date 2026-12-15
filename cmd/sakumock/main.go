@@ -22,6 +22,7 @@ import (
 	"github.com/sacloud/sakumock/secretmanager"
 	"github.com/sacloud/sakumock/securitycontrol"
 	"github.com/sacloud/sakumock/seg"
+	"github.com/sacloud/sakumock/simpleai"
 	"github.com/sacloud/sakumock/simplemq"
 	"github.com/sacloud/sakumock/simplenotification"
 	"github.com/sacloud/sakumock/workflows"
@@ -50,6 +51,7 @@ type CLI struct {
 	Addon              addon.Command              `cmd:"" name:"addon" help:"Add-on mock server"`
 	SecurityControl    securitycontrol.Command    `cmd:"" name:"security-control" help:"Security Control mock server"`
 	NetworkingSuite    networkingsuite.Command    `cmd:"" name:"networking-suite" help:"Networking Suite mock server"`
+	Simpleai           simpleai.Command           `cmd:"" name:"simpleai" help:"Simple AI mock server"`
 
 	Version kong.VersionFlag `help:"Show version" short:"v"`
 }

@@ -349,11 +349,11 @@ type ResponseRemoveDetail struct {
 	JSONKeys     []string `json:"jsonKeys,omitempty"`
 }
 
-// ResponseRenameDetail renames headers or body fields.
+// ResponseRenameDetail renames headers. The API has no body-field rename for
+// responses.
 type ResponseRenameDetail struct {
 	IfStatusCode []int        `json:"ifStatusCode,omitempty"`
 	Headers      []RenamePair `json:"headers,omitempty"`
-	JSON         []RenamePair `json:"json,omitempty"`
 }
 
 // ResponseReplaceDetail replaces headers, body fields, or the whole body.

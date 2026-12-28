@@ -188,6 +188,7 @@ func TestDataPlaneResponseTransformation(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Strip", "1")
+		w.Header().Set("X-Old", "v")
 		w.Write([]byte(`{"secret":"x","name":"n"}`))
 	}))
 	t.Cleanup(upstream.Close)
@@ -203,7 +204,7 @@ func TestDataPlaneResponseTransformation(t *testing.T) {
 
 	putJSON(t, srv, trPath, `{
 		"remove": {"headerKeys": ["X-Strip"], "jsonKeys": ["secret"]},
-		"rename": {"json": [{"from": "name", "to": "title"}]},
+		"rename": {"headers": [{"from": "X-Old", "to": "X-New"}]},
 		"add":    {"headers": [{"key": "X-Resp-Added", "value": "yes"}], "json": [{"key": "extra", "value": "e"}]}
 	}`)
 
@@ -213,6 +214,9 @@ func TestDataPlaneResponseTransformation(t *testing.T) {
 	}
 	if got := resp.Header.Get("X-Strip"); got != "" {
 		t.Errorf("X-Strip = %q, want removed", got)
+	}
+	if old, got := resp.Header.Get("X-Old"), resp.Header.Get("X-New"); old != "" || got != "v" {
+		t.Errorf("X-Old = %q, X-New = %q, want renamed", old, got)
 	}
 	if got := resp.Header.Get("X-Resp-Added"); got != "yes" {
 		t.Errorf("X-Resp-Added = %q, want yes", got)
@@ -224,8 +228,8 @@ func TestDataPlaneResponseTransformation(t *testing.T) {
 	if _, ok := body["secret"]; ok {
 		t.Error("secret should be removed from the response body")
 	}
-	if body["title"] != "n" {
-		t.Errorf("title = %v, want n (renamed from name)", body["title"])
+	if body["name"] != "n" {
+		t.Errorf("name = %v, want n (untouched)", body["name"])
 	}
 	if body["extra"] != "e" {
 		t.Errorf("extra = %v, want e (added)", body["extra"])

@@ -32,10 +32,14 @@ type Config struct {
 }
 
 // ClientEnv returns the environment variables a client (the SAKURA Cloud SDK or
-// Terraform provider) sets to reach this mock.
+// Terraform provider) sets to reach this mock. The Networking Suite API and
+// its service endpoint gateway API are served on the same address, so it
+// exposes both endpoint keys.
 func (c Config) ClientEnv() []core.EnvVar {
+	url := "http://" + c.Addr
 	return []core.EnvVar{
-		{Key: "SAKURA_ENDPOINTS_NETWORKING_SUITE", Value: "http://" + c.Addr},
+		{Key: "SAKURA_ENDPOINTS_NETWORKING_SUITE", Value: url},
+		{Key: "SAKURA_ENDPOINTS_NETWORKING_SUITE_SEG", Value: url},
 	}
 }
 
@@ -73,6 +77,13 @@ type Server struct {
 	latency     time.Duration
 	rateLimiter *core.RateLimiter
 	fault       *core.FaultInjector
+	// segRateLimiter, segFault and segValidator are the counterparts for the
+	// service endpoint gateway API routes: the same settings and schemas, but
+	// a rate-limit bucket of its own (it is a separate API) and errors written
+	// as that API's problem details.
+	segRateLimiter *core.RateLimiter
+	segFault       *core.FaultInjector
+	segValidator   *core.BodyValidator
 	// validator rejects request bodies violating the spec-derived constraints
 	// in the generated bodySchemas table (validate_gen.go).
 	validator *core.BodyValidator
@@ -94,11 +105,22 @@ func NewHandler(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	segFault, err := core.ParseFaultSpecs(cfg.Fault, core.WithFaultErrorWriter(writeProblem))
+	if err != nil {
+		return nil, err
+	}
 	s := &Server{
-		fault:   fault,
-		store:   NewStore(logger),
-		latency: cfg.Latency,
-		logger:  logger,
+		fault:    fault,
+		segFault: segFault,
+		segRateLimiter: core.NewRateLimiter(
+			cfg.RateLimit,
+			core.WithRateLimitWindow(cfg.RateLimitWindow),
+			core.WithRateLimitErrorWriter(writeProblem),
+		),
+		segValidator: core.NewBodyValidator(bodySchemas, writeProblem),
+		store:        NewStore(logger),
+		latency:      cfg.Latency,
+		logger:       logger,
 		rateLimiter: core.NewRateLimiter(
 			cfg.RateLimit,
 			core.WithRateLimitWindow(cfg.RateLimitWindow),

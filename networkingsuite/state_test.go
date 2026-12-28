@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	networkingsuite "github.com/sacloud/sacloud-sdk-go/api/networking-suite"
+	seg "github.com/sacloud/sacloud-sdk-go/api/networking-suite-seg"
+	segv1 "github.com/sacloud/sacloud-sdk-go/api/networking-suite-seg/apis/v1"
 	v1 "github.com/sacloud/sacloud-sdk-go/api/networking-suite/apis/v1"
 	"github.com/sacloud/sacloud-sdk-go/srn"
 
@@ -17,6 +19,10 @@ func TestStateSurvivesRestart(t *testing.T) {
 		subnet     *v1.ReadSubnet
 		connection *v1.ReadInterfaceConnection
 		address    *v1.Address
+		endpoint   *v1.Address
+		gateway    *segv1.ReadGateway
+		route      *segv1.ReadServiceRoute
+		assoc      *segv1.ReadSubnetAssociation
 	)
 	nic := srn.MustParse("srnv1:sakura-is1c:" + ns.KindInterface + ":1")
 
@@ -37,11 +43,42 @@ func TestStateSurvivesRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
+			segClient := newSEGClient(t, url)
+			endpoint = createAddress(t, client, subnet.SRN)
+			gateway = createGateway(t, segClient, group.SRN)
+			route, err = seg.NewServiceRouteOp(segClient).Create(ctx, segv1.CreateServiceRoute{
+				Name: "route", Gateway: ref(gateway.Srn), Region: segv1.RegionRef{Code: "is1"},
+				Rule: ruleFor(firstProfile(t, segClient).Srn),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			assoc, err = seg.NewSubnetAssociationOp(segClient).Create(ctx, segv1.CreateSubnetAssociation{
+				Name: "association", Gateway: ref(gateway.Srn), Zone: segv1.ZoneRef{Code: "is1c"},
+				Subnet: ref(subnet.SRN), Address: ref(endpoint.SRN),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
 		},
 		func(t *testing.T, url string) {
 			ctx := t.Context()
 			client := newTestClient(t, url)
 			subnetSRN := srn.MustParse(subnet.SRN)
+
+			segClient := newSEGClient(t, url)
+			if g, err := seg.NewGatewayOp(segClient).Read(ctx, srn.MustParse(gateway.Srn)); err != nil || *g != *gateway {
+				t.Errorf("restored gateway = %+v, %v, want %+v", g, err, gateway)
+			}
+			if r, err := seg.NewServiceRouteOp(segClient).Read(ctx, srn.MustParse(route.Srn)); err != nil || *r != *route {
+				t.Errorf("restored service route = %+v, %v, want %+v", r, err, route)
+			}
+			a, err := seg.NewSubnetAssociationOp(segClient).Read(ctx, srn.MustParse(assoc.Srn))
+			if err != nil || a.Srn != assoc.Srn || a.Address != assoc.Address || a.Subnet != assoc.Subnet ||
+				len(a.ActiveServiceRoutes) != 1 || a.ActiveServiceRoutes[0] != *route {
+				t.Errorf("restored subnet association = %+v, %v, want %+v", a, err, assoc)
+			}
 
 			g, err := networkingsuite.NewSubnetGroupsOp(client).Read(ctx, srn.MustParse(group.SRN))
 			if err != nil {
@@ -59,12 +96,12 @@ func TestStateSurvivesRestart(t *testing.T) {
 			}
 
 			addrOp := networkingsuite.NewAddressesOp(client)
-			a, err := addrOp.Read(ctx, srn.MustParse(address.SRN))
+			restored, err := addrOp.Read(ctx, srn.MustParse(address.SRN))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if *a != *address {
-				t.Errorf("restored address = %+v, want %+v", a, address)
+			if *restored != *address {
+				t.Errorf("restored address = %+v, want %+v", restored, address)
 			}
 			connSRN := srn.MustParse(connection.SRN)
 			ephemeral, err := addrOp.List(ctx, networkingsuite.AddressesListParams{SubnetSRN: subnetSRN, InterfaceConnectionSRN: &connSRN})

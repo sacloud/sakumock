@@ -2,9 +2,13 @@ package networkingsuite
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/sacloud/sakumock/core"
 )
+
+// segPrefix is the path family of the service endpoint gateway API.
+const segPrefix = "/service-endpoint-gateway"
 
 func (s *Server) routeTable() []core.RegisteredRoute {
 	rl := func(h http.HandlerFunc) http.HandlerFunc {
@@ -19,6 +23,18 @@ func (s *Server) routeTable() []core.RegisteredRoute {
 			// handler. Response validation sits innermost so only what the
 			// handler itself produces is checked against the spec.
 			Handler: s.fault.Middleware(rl(s.validator.Middleware(method, path, s.respValidator.Middleware(method, path, h)))),
+		}
+	}
+	// The service endpoint gateway (SEG) API is a separate API on the same
+	// listener: the same chain, with its own rate-limit bucket and its errors
+	// as problem details.
+	segRL := func(h http.HandlerFunc) http.HandlerFunc {
+		return s.segRateLimiter.Middleware(core.GlobalKey(), h)
+	}
+	seg := func(method, path, desc string, h http.HandlerFunc) core.RegisteredRoute {
+		return core.RegisteredRoute{
+			Route:   core.Route{Method: method, Path: path, Description: desc, Kind: "api"},
+			Handler: s.segFault.Middleware(segRL(s.segValidator.Middleware(method, path, s.respValidator.Middleware(method, path, h)))),
 		}
 	}
 	inspect := func(method, path, desc string, h http.HandlerFunc) core.RegisteredRoute {
@@ -44,9 +60,34 @@ func (s *Server) routeTable() []core.RegisteredRoute {
 		route("GET", "/networking-suite/addresses", "List the addresses assigned in a subnet (?subnetSRN=, ?interfaceConnectionSRN=)", s.handleListAddresses),
 		route("GET", "/networking-suite/addresses/{addressid}", "Get an address", s.handleReadAddress),
 		route("DELETE", "/networking-suite/addresses/{addressid}", "Delete a service endpoint gateway address", s.handleDeleteAddress),
+		seg("POST", segPrefix+"/gateways", "Create a service endpoint gateway in a subnet group", s.handleCreateGateway),
+		seg("GET", segPrefix+"/gateways", "List gateways", s.handleListGateways),
+		seg("GET", segPrefix+"/gateways/{gateway_id}", "Get a gateway", s.handleReadGateway),
+		seg("PUT", segPrefix+"/gateways/{gateway_id}", "Update a gateway's name and description", s.handleUpdateGateway),
+		seg("DELETE", segPrefix+"/gateways/{gateway_id}", "Delete a gateway", s.handleDeleteGateway),
+		seg("GET", segPrefix+"/service-access-profiles", "List the services a gateway can route to", s.handleListServiceAccessProfiles),
+		seg("POST", segPrefix+"/service-routes", "Create a service route on a gateway", s.handleCreateServiceRoute),
+		seg("GET", segPrefix+"/service-routes", "List service routes (?gateway_srn=)", s.handleListServiceRoutes),
+		seg("GET", segPrefix+"/service-routes/{service_route_id}", "Get a service route", s.handleReadServiceRoute),
+		seg("PUT", segPrefix+"/service-routes/{service_route_id}", "Update a service route's rule", s.handleUpdateServiceRoute),
+		seg("DELETE", segPrefix+"/service-routes/{service_route_id}", "Delete a service route", s.handleDeleteServiceRoute),
+		seg("POST", segPrefix+"/subnet-associations", "Associate a gateway with a subnet", s.handleCreateSubnetAssociation),
+		seg("GET", segPrefix+"/subnet-associations", "List subnet associations (?gateway_srn=)", s.handleListSubnetAssociations),
+		seg("GET", segPrefix+"/subnet-associations/{subnet_association_id}", "Get a subnet association", s.handleReadSubnetAssociation),
+		seg("DELETE", segPrefix+"/subnet-associations/{subnet_association_id}", "Delete a subnet association", s.handleDeleteSubnetAssociation),
 		inspect("GET", "/_sakumock/interface-connections", "List interface connections with their NIC and subnet", s.handleInspectInterfaceConnections),
 	}
-	table = append(table, core.UnimplementedRoutes(unimplementedRoutes, writeError)...)
+	// Unimplemented operations answer in the envelope of their API.
+	var keys, segKeys []string
+	for _, key := range unimplementedRoutes {
+		if _, path, _ := strings.Cut(key, " "); strings.HasPrefix(path, segPrefix) {
+			segKeys = append(segKeys, key)
+		} else {
+			keys = append(keys, key)
+		}
+	}
+	table = append(table, core.UnimplementedRoutes(keys, writeError)...)
+	table = append(table, core.UnimplementedRoutes(segKeys, writeProblem)...)
 	return append(table, core.InspectionRoutes(s.respValidator)...)
 }
 

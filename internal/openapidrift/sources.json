@@ -37,6 +37,10 @@
       "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/networking-suite-api.yaml"
     },
     {
+      "id": "networking-suite-seg",
+      "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/networking-suite-seg-api.yaml"
+    },
+    {
       "id": "objectstorage",
       "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/objectstorage-api.yaml"
     },
@@ -143,6 +147,12 @@
       "name": "Networking Suite",
       "local": "networkingsuite/openapi/openapi.yaml",
       "source": "networking-suite"
+    },
+    {
+      "id": "networkingsuite-seg",
+      "name": "Networking Suite SEG",
+      "local": "networkingsuite/openapi/seg.yaml",
+      "source": "networking-suite-seg"
     },
     {
       "id": "objectstorage",

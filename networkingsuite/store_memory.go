@@ -20,8 +20,13 @@ type MemoryStore struct {
 	subnets     map[string]*Subnet
 	connections map[string]*InterfaceConnection
 	addresses   map[string]*Address
-	ids         *core.IDGenerator
-	logger      *slog.Logger
+	// gateways, routes and associations are the service endpoint gateway
+	// (SEG) API's resources; see seg_store.go.
+	gateways     map[string]*Gateway
+	routes       map[string]*ServiceRoute
+	associations map[string]*SubnetAssociation
+	ids          *core.IDGenerator
+	logger       *slog.Logger
 }
 
 // NewMemoryStore returns an empty store.
@@ -30,12 +35,15 @@ func NewMemoryStore(logger *slog.Logger) *MemoryStore {
 		logger = slog.Default()
 	}
 	return &MemoryStore{
-		groups:      make(map[string]*SubnetGroup),
-		subnets:     make(map[string]*Subnet),
-		connections: make(map[string]*InterfaceConnection),
-		addresses:   make(map[string]*Address),
-		ids:         core.NewIDGenerator(core.DefaultIDBase()),
-		logger:      logger,
+		groups:       make(map[string]*SubnetGroup),
+		subnets:      make(map[string]*Subnet),
+		connections:  make(map[string]*InterfaceConnection),
+		addresses:    make(map[string]*Address),
+		gateways:     make(map[string]*Gateway),
+		routes:       make(map[string]*ServiceRoute),
+		associations: make(map[string]*SubnetAssociation),
+		ids:          core.NewIDGenerator(core.DefaultIDBase()),
+		logger:       logger,
 	}
 }
 
@@ -104,7 +112,8 @@ func (s *MemoryStore) UpdateSubnetGroup(id, name, description string) (SubnetGro
 	return *g, nil
 }
 
-// DeleteSubnetGroup removes a subnet group, which must have no subnet left.
+// DeleteSubnetGroup removes a subnet group, which must have no subnet and no
+// gateway left.
 func (s *MemoryStore) DeleteSubnetGroup(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -114,6 +123,11 @@ func (s *MemoryStore) DeleteSubnetGroup(id string) error {
 	for _, sn := range s.subnets {
 		if sn.SubnetGroupID == id {
 			return fmt.Errorf("%w: subnet group %s still has subnets (e.g. %s)", ErrConflict, id, sn.ID)
+		}
+	}
+	for _, g := range s.gateways {
+		if g.SubnetGroupID == id {
+			return fmt.Errorf("%w: subnet group %s still has gateways (e.g. %s)", ErrConflict, id, g.ID)
 		}
 	}
 	delete(s.groups, id)
@@ -213,8 +227,8 @@ func (s *MemoryStore) UpdateSubnet(id, name, description string) (Subnet, error)
 	return *sn, nil
 }
 
-// DeleteSubnet removes a subnet, which must have no NIC connected. The
-// addresses created in it are removed with it.
+// DeleteSubnet removes a subnet, which must have no NIC connected and no
+// gateway associated. The addresses created in it are removed with it.
 func (s *MemoryStore) DeleteSubnet(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -224,6 +238,11 @@ func (s *MemoryStore) DeleteSubnet(id string) error {
 	for _, c := range s.connections {
 		if c.SubnetID == id {
 			return fmt.Errorf("%w: subnet %s still has NICs connected (e.g. interface connection %s)", ErrConflict, id, c.ID)
+		}
+	}
+	for _, a := range s.associations {
+		if a.SubnetID == id {
+			return fmt.Errorf("%w: subnet %s is still associated with a gateway (subnet association %s)", ErrConflict, id, a.ID)
 		}
 	}
 	for addrID, a := range s.addresses {
@@ -359,8 +378,9 @@ func (s *MemoryStore) ReadAddress(id string) (Address, error) {
 	return *a, nil
 }
 
-// DeleteAddress removes a service endpoint gateway address. An ephemeral
-// address is released only by deleting its interface connection.
+// DeleteAddress removes a service endpoint gateway address, which must not be
+// the endpoint of a subnet association. An ephemeral address is released only
+// by deleting its interface connection.
 func (s *MemoryStore) DeleteAddress(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -370,6 +390,11 @@ func (s *MemoryStore) DeleteAddress(id string) error {
 	}
 	if a.Type != AddressTypeServiceEndpointGateway {
 		return fmt.Errorf("%w: address %s is an %s; delete interface connection %s to release it", ErrConflict, id, a.Type, a.InterfaceConnectionID)
+	}
+	for _, assoc := range s.associations {
+		if assoc.AddressID == id {
+			return fmt.Errorf("%w: address %s is the endpoint of subnet association %s", ErrConflict, id, assoc.ID)
+		}
 	}
 	delete(s.addresses, id)
 	return nil

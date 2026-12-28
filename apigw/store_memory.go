@@ -28,8 +28,12 @@ type MemoryStore struct {
 	plans         []Plan
 	subscriptions map[string]*Subscription
 	oidcs         map[string]*OidcConfig
-	ids           *core.IDGenerator
-	logger        *slog.Logger
+	// txtRecord is the DNS TXT verification value the domain and certificate
+	// lists report. The API documents no scope for it; the mock keeps one per
+	// store.
+	txtRecord string
+	ids       *core.IDGenerator
+	logger    *slog.Logger
 }
 
 var _ Store = (*MemoryStore)(nil)
@@ -48,11 +52,26 @@ func NewMemoryStore(logger *slog.Logger) *MemoryStore {
 		certificates:  make(map[string]*Certificate),
 		subscriptions: make(map[string]*Subscription),
 		oidcs:         make(map[string]*OidcConfig),
+		txtRecord:     newTXTRecord(),
 		ids:           core.NewIDGenerator(core.DefaultIDBase()),
 		logger:        logger,
 	}
 	s.plans = seedPlans()
 	return s
+}
+
+// newTXTRecord returns a random value shaped like the spec's example
+// ("sakura_apigw_" followed by 32 alphanumerics).
+func newTXTRecord() string {
+	return "sakura_apigw_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+}
+
+// TXTRecord returns the DNS TXT verification value. It is generated once per
+// store and kept across restarts with --state-dir.
+func (s *MemoryStore) TXTRecord() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.txtRecord
 }
 
 // seedPlans returns the fixed plan catalog. IDs are deterministic (derived

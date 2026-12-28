@@ -292,7 +292,7 @@ func TestRouteLifecycle(t *testing.T) {
 		}
 	}
 
-	group, err := apigwsdk.NewGroupOp(client).Create(ctx, &v1.Group{Name: v1.NewOptName("route_group")})
+	group, err := apigwsdk.NewGroupOp(client).Create(ctx, &v1.Group{Name: "route_group"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestUserGroupLifecycle(t *testing.T) {
 		t.Error("duplicate user name should conflict")
 	}
 
-	group, err := groupOp.Create(ctx, &v1.Group{Name: v1.NewOptName("test_group")})
+	group, err := groupOp.Create(ctx, &v1.Group{Name: "test_group"})
 	if err != nil {
 		t.Fatalf("create group: %v", err)
 	}
@@ -423,15 +423,15 @@ func TestUserGroupLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(detail.Groups) != 1 || string(detail.Groups[0].Name.Value) != "test_group" {
+	if len(detail.Groups) != 1 || string(detail.Groups[0].Name) != "test_group" {
 		t.Errorf("user groups = %+v", detail.Groups)
 	}
 
 	if err := extraOp.UpdateAuth(ctx, v1.UserAuthentication{
-		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: "secret"}),
+		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: v1.NewOptString("secret")}),
 		Jwt: v1.NewOptJwt(v1.Jwt{
 			Key:       "issuer-key",
-			Secret:    "jwt-secret",
+			Secret:    v1.NewOptString("jwt-secret"),
 			Algorithm: v1.JwtAlgorithmHS256,
 		}),
 	}); err != nil {
@@ -452,7 +452,7 @@ func TestUserGroupLifecycle(t *testing.T) {
 	}
 	// An empty credential value is a spec-gap 400 (WithNonEmpty overlay).
 	if err := extraOp.UpdateAuth(ctx, v1.UserAuthentication{
-		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: ""}),
+		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: v1.NewOptString("")}),
 	}); err == nil {
 		t.Error("empty password should be rejected")
 	}
@@ -479,15 +479,15 @@ func TestUserGroupLifecycle(t *testing.T) {
 	}
 
 	groupID := uuid.MustParse(group.ID.Value.String())
-	if err := groupOp.Update(ctx, &v1.Group{Name: v1.NewOptName("renamed_group")}, groupID); err != nil {
+	if err := groupOp.Update(ctx, &v1.Group{Name: "renamed_group"}, groupID); err != nil {
 		t.Fatalf("update group: %v", err)
 	}
 	gotGroup, err := groupOp.Read(ctx, groupID)
 	if err != nil {
 		t.Fatalf("read group: %v", err)
 	}
-	if string(gotGroup.Name.Value) != "renamed_group" {
-		t.Errorf("group name after update = %q", gotGroup.Name.Value)
+	if string(gotGroup.Name) != "renamed_group" {
+		t.Errorf("group name after update = %q", gotGroup.Name)
 	}
 
 	// Group delete cascades out of user membership.
@@ -539,15 +539,15 @@ func TestDomainCertificateLifecycle(t *testing.T) {
 	certPEM, keyPEM := testCertPEM(t)
 	cert, err := certOp.Create(ctx, &v1.Certificate{
 		Name: v1.NewOptName("test_cert"),
-		Rsa: v1.NewOptCertificateDetails(v1.CertificateDetails{
+		Rsa: v1.NewOptCertificateRsa(v1.NewCertificateDetailsCertificateRsa(v1.CertificateDetails{
 			Cert: v1.NewOptString(certPEM),
 			Key:  v1.NewOptString(keyPEM),
-		}),
+		})),
 	})
 	if err != nil {
 		t.Fatalf("create certificate: %v", err)
 	}
-	if cert.Rsa.Value.ExpiredAt.Value.IsZero() {
+	if cert.Rsa.Value.CertificateDetails.ExpiredAt.Value.IsZero() {
 		t.Error("expiredAt should be derived from the PEM")
 	}
 
@@ -565,10 +565,10 @@ func TestDomainCertificateLifecycle(t *testing.T) {
 	// Renaming the certificate is visible through the domain using it.
 	if err := certOp.Update(ctx, &v1.Certificate{
 		Name: v1.NewOptName("renamed_cert"),
-		Rsa: v1.NewOptCertificateDetails(v1.CertificateDetails{
+		Rsa: v1.NewOptCertificateRsa(v1.NewCertificateDetailsCertificateRsa(v1.CertificateDetails{
 			Cert: v1.NewOptString(certPEM),
 			Key:  v1.NewOptString(keyPEM),
-		}),
+		})),
 	}, cert.ID.Value); err != nil {
 		t.Fatalf("update certificate: %v", err)
 	}
@@ -623,7 +623,7 @@ func TestOidcLifecycle(t *testing.T) {
 	ctx := t.Context()
 	client := newClient(t, srv.TestURL())
 
-	created, err := client.AddOidc(ctx, &v1.Oidc{
+	created, err := client.CreateOidc(ctx, &v1.Oidc{
 		Name:                  "test_oidc",
 		AuthenticationMethods: v1.AuthenticationMethods{v1.AuthenticationMethodsItemAccessToken},
 		Issuer:                "https://accounts.google.com",
@@ -634,14 +634,14 @@ func TestOidcLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("add oidc: %v", err)
 	}
-	oidc, ok := created.(*v1.AddOidcCreated)
+	oidc, ok := created.(*v1.CreateOidcCreated)
 	if !ok {
 		t.Fatalf("add oidc response = %T", created)
 	}
 	oidcID := oidc.Apigw.Oidc.Value.ID.Value
 
 	// Empty issuer is a spec-gap 400 (WithNonEmpty overlay).
-	res, err := client.AddOidc(ctx, &v1.Oidc{
+	res, err := client.CreateOidc(ctx, &v1.Oidc{
 		Name:                  "bad_oidc",
 		AuthenticationMethods: v1.AuthenticationMethods{v1.AuthenticationMethodsItemAccessToken},
 		ClientId:              "x",
@@ -650,7 +650,7 @@ func TestOidcLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := res.(*v1.AddOidcBadRequest); !ok {
+	if _, ok := res.(*v1.CreateOidcBadRequest); !ok {
 		t.Errorf("empty issuer response = %T, want AddOidcBadRequest", res)
 	}
 
@@ -668,11 +668,11 @@ func TestOidcLifecycle(t *testing.T) {
 	if _, ok := updRes.(*v1.UpdateOidcNoContent); !ok {
 		t.Fatalf("update oidc response = %T, want UpdateOidcNoContent", updRes)
 	}
-	listRes, err := client.GetOidc(ctx)
+	listRes, err := client.ListOidc(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, ok := listRes.(*v1.GetOidcOK)
+	list, ok := listRes.(*v1.ListOidcOK)
 	if !ok {
 		t.Fatalf("list oidc response = %T", listRes)
 	}
@@ -695,11 +695,11 @@ func TestOidcLifecycle(t *testing.T) {
 		t.Fatalf("create service with oidc: %v", err)
 	}
 
-	got, err := client.GetOidcById(ctx, v1.GetOidcByIdParams{OidcId: oidcID})
+	got, err := client.ReadOidc(ctx, v1.ReadOidcParams{OidcId: oidcID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	detail, ok := got.(*v1.GetOidcByIdOK)
+	detail, ok := got.(*v1.ReadOidcOK)
 	if !ok {
 		t.Fatalf("get oidc response = %T", got)
 	}
@@ -784,10 +784,10 @@ func TestCertificateValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := certOp.Create(ctx, &v1.Certificate{
 				Name: v1.NewOptName("bad_cert"),
-				Rsa: v1.NewOptCertificateDetails(v1.CertificateDetails{
+				Rsa: v1.NewOptCertificateRsa(v1.NewCertificateDetailsCertificateRsa(v1.CertificateDetails{
 					Cert: v1.NewOptString(tt.cert),
 					Key:  v1.NewOptString(tt.key),
-				}),
+				})),
 			})
 			if err == nil {
 				t.Fatal("expected error")

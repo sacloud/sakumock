@@ -72,7 +72,7 @@ func TestDataPlaneBasicAuth(t *testing.T) {
 		Methods:   []v1.HTTPMethod{v1.HTTPMethodGET},
 	})
 	createAuthUser(t, client, "basic_user", v1.UserAuthentication{
-		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: "open sesame"}),
+		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: v1.NewOptString("open sesame")}),
 	})
 	host := svc.RouteHost.Value
 
@@ -124,7 +124,7 @@ func TestDataPlaneJwtAuth(t *testing.T) {
 		Methods:   []v1.HTTPMethod{v1.HTTPMethodGET},
 	})
 	createAuthUser(t, client, "jwt_user", v1.UserAuthentication{
-		Jwt: v1.NewOptJwt(v1.Jwt{Key: "issuer-key", Secret: "jwt-secret", Algorithm: v1.JwtAlgorithmHS256}),
+		Jwt: v1.NewOptJwt(v1.Jwt{Key: "issuer-key", Secret: v1.NewOptString("jwt-secret"), Algorithm: v1.JwtAlgorithmHS256}),
 	})
 	host := svc.RouteHost.Value
 	bearer := func(token string) func(*http.Request) {
@@ -188,7 +188,7 @@ func TestDataPlaneHmacAuth(t *testing.T) {
 		Methods:   []v1.HTTPMethod{v1.HTTPMethodGET},
 	})
 	createAuthUser(t, client, "hmac_user", v1.UserAuthentication{
-		HmacAuth: v1.NewOptHmacAuth(v1.HmacAuth{UserName: "bob", Secret: "hmac-secret"}),
+		HmacAuth: v1.NewOptHmacAuth(v1.HmacAuth{UserName: "bob", Secret: v1.NewOptString("hmac-secret")}),
 	})
 	host := svc.RouteHost.Value
 	now := time.Now().UTC().Format(http.TimeFormat)
@@ -241,13 +241,13 @@ func TestDataPlaneACL(t *testing.T) {
 	host := svc.RouteHost.Value
 
 	memberID := createAuthUser(t, client, "acl_member", v1.UserAuthentication{
-		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "member", Password: "pw"}),
+		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "member", Password: v1.NewOptString("pw")}),
 	})
 	createAuthUser(t, client, "acl_outsider", v1.UserAuthentication{
-		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "outsider", Password: "pw"}),
+		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "outsider", Password: v1.NewOptString("pw")}),
 	})
 
-	group, err := apigwsdk.NewGroupOp(client).Create(t.Context(), &v1.Group{Name: v1.NewOptName("acl_group")})
+	group, err := apigwsdk.NewGroupOp(client).Create(t.Context(), &v1.Group{Name: "acl_group"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func TestDataPlaneACLWithoutAuthentication(t *testing.T) {
 		Protocols: v1.NewOptRouteDetailProtocols(v1.RouteDetailProtocolsHTTPS),
 		Methods:   []v1.HTTPMethod{v1.HTTPMethodGET},
 	})
-	group, err := apigwsdk.NewGroupOp(client).Create(t.Context(), &v1.Group{Name: v1.NewOptName("some_group")})
+	group, err := apigwsdk.NewGroupOp(client).Create(t.Context(), &v1.Group{Name: "some_group"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +380,7 @@ func TestDataPlaneIPRestriction(t *testing.T) {
 		}
 		userID := uuid.MustParse(user.ID.Value.String())
 		if err := apigwsdk.NewUserExtraOp(client, userID).UpdateAuth(t.Context(), v1.UserAuthentication{
-			BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "carol", Password: "pw"}),
+			BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "carol", Password: v1.NewOptString("pw")}),
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -416,7 +416,7 @@ func TestDataPlaneIPRestriction(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := apigwsdk.NewUserExtraOp(client, uuid.MustParse(user.ID.Value.String())).UpdateAuth(t.Context(), v1.UserAuthentication{
-			BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "dave", Password: "pw"}),
+			BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "dave", Password: v1.NewOptString("pw")}),
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -430,14 +430,14 @@ func TestDataPlaneIPRestriction(t *testing.T) {
 func TestCredentialUniqueness(t *testing.T) {
 	client, _ := newGateway(t)
 	createAuthUser(t, client, "uniq_one", v1.UserAuthentication{
-		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "shared", Password: "pw"}),
+		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "shared", Password: v1.NewOptString("pw")}),
 	})
 	user2, err := apigwsdk.NewUserOp(client).Create(t.Context(), &v1.UserDetail{Name: "uniq_two"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = apigwsdk.NewUserExtraOp(client, uuid.MustParse(user2.ID.Value.String())).UpdateAuth(t.Context(), v1.UserAuthentication{
-		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "shared", Password: "pw2"}),
+		BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "shared", Password: v1.NewOptString("pw2")}),
 	})
 	if err == nil {
 		t.Error("reusing another user's basicAuth userName should fail")

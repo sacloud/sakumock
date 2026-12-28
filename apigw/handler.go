@@ -488,7 +488,8 @@ func (s *Server) handleDeleteGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 type domainsBody struct {
-	Domains []Domain `json:"domains"`
+	TXTRecord string   `json:"txtRecord"`
+	Domains   []Domain `json:"domains"`
 }
 
 type domainBody struct {
@@ -509,7 +510,7 @@ func (s *Server) handleAddDomain(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListDomains(w http.ResponseWriter, _ *http.Request) {
-	writeEnvelope(w, http.StatusOK, domainsBody{Domains: s.store.ListDomains()})
+	writeEnvelope(w, http.StatusOK, domainsBody{TXTRecord: s.store.TXTRecord(), Domains: s.store.ListDomains()})
 }
 
 type domainUpdateRequest struct {
@@ -537,6 +538,7 @@ func (s *Server) handleDeleteDomain(w http.ResponseWriter, r *http.Request) {
 }
 
 type certificatesBody struct {
+	TXTRecord    string        `json:"txtRecord"`
 	Certificates []Certificate `json:"certificates"`
 }
 
@@ -631,7 +633,7 @@ func (s *Server) handleAddCertificate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListCertificates(w http.ResponseWriter, _ *http.Request) {
-	writeEnvelope(w, http.StatusOK, certificatesBody{Certificates: s.store.ListCertificates()})
+	writeEnvelope(w, http.StatusOK, certificatesBody{TXTRecord: s.store.TXTRecord(), Certificates: s.store.ListCertificates()})
 }
 
 func (s *Server) handleUpdateCertificate(w http.ResponseWriter, r *http.Request) {

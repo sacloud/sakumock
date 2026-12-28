@@ -220,14 +220,6 @@ func applyResponseTransformation(resp *http.Response, tr *ResponseTransformation
 				deletePath(obj, k)
 			}
 		}
-		if tr.Rename != nil && statusMatches(tr.Rename.IfStatusCode, status) {
-			for _, p := range tr.Rename.JSON {
-				if v, ok := getPath(obj, p.From); ok {
-					deletePath(obj, p.From)
-					setPath(obj, p.To, v)
-				}
-			}
-		}
 		if tr.Replace != nil && statusMatches(tr.Replace.IfStatusCode, status) {
 			for _, kv := range tr.Replace.JSON {
 				if _, ok := getPath(obj, kv.Key); ok {
@@ -266,7 +258,6 @@ func requestHasBodyOps(tr *RequestTransformation) bool {
 func responseHasJSONOps(tr *ResponseTransformation) bool {
 	return (tr.Allow != nil && len(tr.Allow.JSONKeys) > 0) ||
 		(tr.Remove != nil && len(tr.Remove.JSONKeys) > 0) ||
-		(tr.Rename != nil && len(tr.Rename.JSON) > 0) ||
 		(tr.Replace != nil && len(tr.Replace.JSON) > 0) ||
 		(tr.Add != nil && len(tr.Add.JSON) > 0) ||
 		(tr.Append != nil && len(tr.Append.JSON) > 0)

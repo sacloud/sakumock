@@ -2,7 +2,6 @@ package monitoringsuite_test
 
 import (
 	"fmt"
-	"net/url"
 	"strconv"
 	"testing"
 
@@ -715,10 +714,10 @@ func TestNotificationTargetAndRouting(t *testing.T) {
 	pid := ridOf(t, project.GetResourceID())
 
 	targetOp := mssdk.NewNotificationTargetOp(client)
-	u, _ := url.Parse("https://example.com/webhook")
+	u := "https://example.com/webhook"
 	target, err := targetOp.Create(ctx, pid, mssdk.NotificationTargetCreateParams{
 		ServiceType: v1.NotificationTargetServiceTypeSAKURASIMPLENOTICE,
-		URL:         u,
+		URL:         &u,
 	})
 	if err != nil {
 		t.Fatal(err)

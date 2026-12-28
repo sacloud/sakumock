@@ -221,8 +221,8 @@ func TestDataPlaneCORSObjectStoragePreflightContinue(t *testing.T) {
 			BucketName:       "pf-bucket",
 			Endpoint:         fakeS3.URL,
 			Region:           "jp-north-1",
-			AccessKeyID:      "k",
-			SecretAccessKey:  "s",
+			AccessKeyID:      v1.NewOptString("k"),
+			SecretAccessKey:  v1.NewOptString("s"),
 			UseDocumentIndex: true,
 		}),
 		CorsConfig: v1.NewOptCorsConfig(v1.CorsConfig{

@@ -85,7 +85,7 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /groups.allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /groups.allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /groups": {
 		Type:     "object",
 		Required: []string{"name"},
@@ -173,7 +173,7 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services.allOf[0].allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services.allOf[0].allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /services": {
 		Type:     "object",
 		Required: []string{"host", "name", "protocol", "subscription"},
@@ -335,7 +335,7 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services/{serviceId}/routes.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services/{serviceId}/routes.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /services/{serviceId}/routes": {
 		Type:     "object",
 		Required: []string{"methods", "name", "protocols"},
@@ -448,8 +448,8 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users.allOf[0].allOf[1].groups[].allOf[1].tags[] is not RE2-compatible; skipped
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users.allOf[0].allOf[1].groups[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /users": {
 		Type:     "object",
 		Required: []string{"name"},
@@ -595,7 +595,7 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /groups/{groupId}.allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /groups/{groupId}.allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"PUT /groups/{groupId}": {
 		Type:     "object",
 		Required: []string{"name"},
@@ -683,7 +683,7 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /services/{serviceId}.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /services/{serviceId}.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"PUT /services/{serviceId}": {
 		Type:     "object",
 		Required: []string{"host", "name", "protocol"},
@@ -836,7 +836,7 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /services/{serviceId}/routes/{routeId}.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /services/{serviceId}/routes/{routeId}.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"PUT /services/{serviceId}/routes/{routeId}": {
 		Type:     "object",
 		Required: []string{"methods", "name", "protocols"},
@@ -1387,24 +1387,6 @@ var bodySchemas = map[string]*core.BodySchema{
 							Maximum: new(999.0),
 						},
 					},
-					"json": {
-						Type: "array",
-						Items: &core.BodySchema{
-							Type: "object",
-							Properties: map[string]*core.BodySchema{
-								"from": {
-									Type:      "string",
-									MaxLength: new(255),
-									Pattern:   "^([a-zA-Z0-9_~\\-\\\\\\p{L}]+(\\.[a-zA-Z0-9_~\\-\\\\\\p{L}]+)*)$",
-								},
-								"to": {
-									Type:      "string",
-									MaxLength: new(255),
-									Pattern:   "^([a-zA-Z0-9_~\\-\\\\\\p{L}]+(\\.[a-zA-Z0-9_~\\-\\\\\\p{L}]+)*)$",
-								},
-							},
-						},
-					},
 				},
 			},
 			"replace": {
@@ -1468,8 +1450,8 @@ var bodySchemas = map[string]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /users/{userId}.allOf[0].allOf[1].groups[].allOf[1].tags[] is not RE2-compatible; skipped
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /users/{userId}.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /users/{userId}.allOf[0].allOf[1].groups[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at PUT /users/{userId}.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"PUT /users/{userId}": {
 		Type:     "object",
 		Required: []string{"name"},
@@ -2001,6 +1983,9 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 								},
 							},
 						},
+						"txtRecord": {
+							Type: "string",
+						},
 					},
 				},
 			},
@@ -2066,6 +2051,9 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 								},
 							},
 						},
+						"txtRecord": {
+							Type: "string",
+						},
 					},
 				},
 			},
@@ -2095,7 +2083,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /groups response 200.apigw.groups[].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /groups response 200.apigw.groups[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /groups": {
 		200: {
 			Type:     "object",
@@ -2165,7 +2153,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /groups/{groupId} response 200.apigw.group.allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /groups/{groupId} response 200.apigw.group.allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /groups/{groupId}": {
 		200: {
 			Type:     "object",
@@ -2524,7 +2512,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services response 200.apigw.services[].allOf[0].allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services response 200.apigw.services[].allOf[0].allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /services": {
 		200: {
 			Type:     "object",
@@ -2728,7 +2716,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services/{serviceId} response 200.apigw.service.allOf[0].allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services/{serviceId} response 200.apigw.service.allOf[0].allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /services/{serviceId}": {
 		200: {
 			Type:     "object",
@@ -2930,7 +2918,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services/{serviceId}/routes response 200.apigw.routes[].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services/{serviceId}/routes response 200.apigw.routes[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /services/{serviceId}/routes": {
 		200: {
 			Type:     "object",
@@ -3056,7 +3044,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services/{serviceId}/routes/{routeId} response 200.apigw.route.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /services/{serviceId}/routes/{routeId} response 200.apigw.route.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /services/{serviceId}/routes/{routeId}": {
 		200: {
 			Required: []string{"apigw"},
@@ -3772,24 +3760,6 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 												Maximum: new(999.0),
 											},
 										},
-										"json": {
-											Type: "array",
-											Items: &core.BodySchema{
-												Type: "object",
-												Properties: map[string]*core.BodySchema{
-													"from": {
-														Type:      "string",
-														MaxLength: new(255),
-														Pattern:   "^([a-zA-Z0-9_~\\-\\\\\\p{L}]+(\\.[a-zA-Z0-9_~\\-\\\\\\p{L}]+)*)$",
-													},
-													"to": {
-														Type:      "string",
-														MaxLength: new(255),
-														Pattern:   "^([a-zA-Z0-9_~\\-\\\\\\p{L}]+(\\.[a-zA-Z0-9_~\\-\\\\\\p{L}]+)*)$",
-													},
-												},
-											},
-										},
 									},
 								},
 								"replace": {
@@ -4061,8 +4031,8 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users response 200.apigw.users[].allOf[1].groups[].allOf[1].tags[] is not RE2-compatible; skipped
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users response 200.apigw.users[].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users response 200.apigw.users[].allOf[1].groups[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users response 200.apigw.users[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /users": {
 		200: {
 			Type:     "object",
@@ -4167,8 +4137,8 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users/{userId} response 200.apigw.user.allOf[0].allOf[1].groups[].allOf[1].tags[] is not RE2-compatible; skipped
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users/{userId} response 200.apigw.user.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users/{userId} response 200.apigw.user.allOf[0].allOf[1].groups[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at GET /users/{userId} response 200.apigw.user.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"GET /users/{userId}": {
 		200: {
 			Type:     "object",
@@ -4641,7 +4611,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /groups response 201.apigw.group.allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /groups response 201.apigw.group.allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /groups": {
 		201: {
 			Type:     "object",
@@ -4835,7 +4805,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services response 201.apigw.service.allOf[0].allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services response 201.apigw.service.allOf[0].allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /services": {
 		201: {
 			Type:     "object",
@@ -5058,7 +5028,7 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services/{serviceId}/routes response 201.apigw.route.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /services/{serviceId}/routes response 201.apigw.route.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /services/{serviceId}/routes": {
 		201: {
 			Type:     "object",
@@ -5238,8 +5208,8 @@ var responseSchemas = map[string]map[int]*core.BodySchema{
 			},
 		},
 	},
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users response 201.apigw.user.allOf[0].allOf[1].groups[].allOf[1].tags[] is not RE2-compatible; skipped
-	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users response 201.apigw.user.allOf[0].allOf[1].tags[] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users response 201.apigw.user.allOf[0].allOf[1].groups[].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
+	// NOTE: pattern "^[^\\/\\s\\u3000]+$" at POST /users response 201.apigw.user.allOf[0].allOf[1].tags.allOf[0][] is not RE2-compatible; skipped
 	"POST /users": {
 		201: {
 			Type:     "object",

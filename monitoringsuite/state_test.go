@@ -2,7 +2,6 @@ package monitoringsuite_test
 
 import (
 	"fmt"
-	"net/url"
 	"testing"
 
 	"github.com/google/uuid"
@@ -146,10 +145,10 @@ func TestStateSurvivesRestart(t *testing.T) {
 			}
 			measureRuleUID = measure.GetUID()
 
-			webhook, _ := url.Parse("https://example.com/webhook")
+			webhook := "https://example.com/webhook"
 			target, err := mssdk.NewNotificationTargetOp(client).Create(ctx, alertProjectID, mssdk.NotificationTargetCreateParams{
 				ServiceType: v1.NotificationTargetServiceTypeSAKURASIMPLENOTICE,
-				URL:         webhook,
+				URL:         &webhook,
 			})
 			if err != nil {
 				t.Fatal(err)

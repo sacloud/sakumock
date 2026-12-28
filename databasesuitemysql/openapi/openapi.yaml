@@ -1,0 +1,1958 @@
+openapi: 3.1.0
+info:
+  title: データベーススイート (CR) MySQL API
+  version: 0.1.0
+  description: |-
+    **データベーススイート (CR) MySQL API** は、さくらのクラウドのマネージドDBサービス機能を提供するAPIです。
+
+    ## APIキーとHTTP Basic認証
+
+    [APIキーの発行手順](https://manual.sakura.ad.jp/cloud/api/apikey.html)に従い、対象プロジェクトのAPIキーを発行してください。
+    HTTP Basic認証のユーザー名にAPIキーのアクセストークン、パスワードにアクセストークンシークレットを指定します。
+
+    ```bash
+    curl --user '00000000-0000-4000-8000-000000000000:EXAMPLE_ACCESS_TOKEN_SECRET' \
+      'https://secure.sakura.ad.jp/cloud/zone/is1a/api/database-suite/1.0/mysql/catalog/instance-types'
+    ```
+
+    JSONのリクエスト本文がある操作では `Content-Type: application/json` を指定します。応答本文もJSONです。
+
+    ## APIエンドポイント
+
+    ベースURLは `https://secure.sakura.ad.jp/cloud/zone/is1a/api/database-suite/1.0/mysql` です。
+
+    ## 対象プロジェクトと削除済みサービス
+
+    APIキーが属するプロジェクト内のリソースが操作対象です。他のプロジェクトのリソースは参照できません。
+    削除済みサービスの情報と通知は参照できません。サービスに関するオペレーションは削除操作に限り参照できます。
+
+    ## SRNとURLパラメータ
+
+    **SRN**（Sakura Resource Name）はリソースを識別する文字列です。
+    形式は `srnv1:<location>:sakura.database-suite.mysql.<resource>:<UUID v7>` です。
+    `<location>` はリソースが属するリージョンの識別子です。例えば、`is1a` ゾーンに配置される DB サービスの SRN では `sakura-is1` になります。
+
+    | リソース | `<resource>` | SRNフィールド |
+    | --- | --- | --- |
+    | DBサービス | `database-service` | `service_srn` |
+    | オペレーション | `operation` | `operation_srn` |
+    | サービス別通知 | `notification` | `notification_srn` |
+    | アナウンス | `announcement` | `announcement_srn` |
+
+    例えばDBサービスのSRNは `srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00` です。
+    URLの `resource_id` にはSRN全体ではなく、末尾のUUID v7だけを指定します。
+    上の例では `019a5566-7788-7999-8aaa-bbccddeeff00` です。
+
+    ## 非同期処理
+
+    作成・起動・停止・削除・パスワード変更などの操作は非同期で実行され、応答の `operation_srn` のUUID部分を使用してオペレーション取得APIから処理状況を確認できます。
+    `PATCH /database-services/{resource_id}/config` は例外で、設定値を保存して `202 Accepted` を返します。このAPIの `operation_srn` には、対応するオペレーションが作成される場合、そのSRNが設定されます。オペレーションが作成されない場合は空文字列となり、オペレーション取得APIで処理結果を確認できません。
+    サービスの設定や状態は、サービス情報取得APIで確認できます。
+
+    ## エラーと再送時の注意
+
+    同期HTTPエラー応答には、リクエストを識別する `serial` と、HTTPエラー分類を表す `error_code`、説明用の `error_msg` が含まれます。
+    お問い合わせの際は、応答に含まれる `serial` をお知らせください。エラーの発生状況によっては空文字列になる場合があります。
+    `error_msg` は機械的な判定に使用せず、`error_code` で判定してください。オペレーション内の失敗情報は別形式で、オペレーションIDを `error_id` に使用します。
+    `403` が返された場合は、APIキーに対象リソースを操作する権限があるか確認してください。
+    エラー応答には、仕様にない項目が含まれる場合があります。クライアントは未知の項目を無視してください。
+
+    主なHTTPステータスコードは以下のとおりです。
+
+    | ステータス | 意味 |
+    | --- | --- |
+    | `400` | 入力内容が不正 |
+    | `401` | 認証失敗 |
+    | `403` | 操作が許可されていない |
+    | `404` | 対象リソースを参照できない |
+    | `409` | リソースの状態や制限との競合 |
+    | `500` | サーバー内部のエラー |
+
+    通信エラーなどで応答を受け取れなかった場合、要求がすでに受け付けられている可能性があります。
+    再送によって操作が重複する場合があるため、事前にサービス一覧やオペレーションの状態を確認してください。
+tags:
+  - name: ライフサイクル
+    description: DBサービスの作成、起動、停止、削除。
+  - name: 情報参照
+    description: DBサービス、オペレーション、通知、アナウンスを取得します。
+  - name: カタログ
+    description: 作成時に選択できるMySQLバージョンとインスタンスタイプを確認します。
+  - name: 設定変更
+    description: DBサービスの設定とDBユーザーパスワードを変更します。
+paths:
+  /announcements:
+    get:
+      operationId: listAnnouncements
+      summary: アナウンス一覧を取得
+      description: |-
+        アナウンス一覧を取得します。
+
+        特定のDBサービスには紐づきません。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.Limit'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementListResponse'
+              examples:
+                アナウンスがない場合:
+                  summary: アナウンスがない場合
+                  value:
+                    items: []
+                アナウンス一覧:
+                  summary: アナウンス一覧
+                  value:
+                    items:
+                      - announcement_srn: srnv1:sakura-is1:sakura.database-suite.mysql.announcement:019a5566-7788-7999-8aaa-bbccddeeff03
+                        severity: info
+                        category: system
+                        title: DBスイートのお知らせ
+                        message: DBスイート全体に関するお知らせです。
+                        created_at: '2026-12-01T11:00:00.000+09:00'
+                        read: false
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                入力不正:
+                  summary: 入力不正
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: bad_request
+                    error_msg: Bad Request
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 情報参照
+  /catalog/db-versions:
+    get:
+      operationId: listDbVersions
+      summary: MySQLバージョン一覧を取得
+      description: MySQLバージョンカタログを取得します。
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbVersionCatalogResponse'
+              examples:
+                バージョンがない場合:
+                  summary: バージョンがない場合
+                  value:
+                    catalog: []
+                作成で指定できるバージョン:
+                  summary: 作成で指定できるバージョン
+                  value:
+                    catalog:
+                      - versions:
+                          - version: 9.7.4
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                操作が許可されていない場合:
+                  summary: 操作が許可されていない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: forbidden
+                    error_msg: Forbidden
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - カタログ
+  /catalog/instance-types:
+    get:
+      operationId: listInstanceTypes
+      summary: インスタンスタイプ一覧を取得
+      description: DBサービスのインスタンスタイプカタログを取得します。
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstanceTypeCatalogResponse'
+              examples:
+                インスタンスタイプがない場合:
+                  summary: インスタンスタイプがない場合
+                  value:
+                    items: []
+                作成で選択できるインスタンスタイプ:
+                  summary: 作成で選択できるインスタンスタイプ
+                  value:
+                    items:
+                      - instance_type: 4core_8gb_100gb
+                        cpu: 4
+                        memory_gb: 8
+                        disk_gb: 100
+                        status: available
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - カタログ
+  /database-services:
+    get:
+      operationId: listDbServices
+      summary: DBサービス一覧を取得
+      description: |-
+        DBサービス一覧を取得します。
+
+        削除済みのサービスは含みません。ページングや絞り込みには対応していません。
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbServiceListResponse'
+              examples:
+                該当するサービスがない場合:
+                  summary: 該当するサービスがない場合
+                  value:
+                    items: []
+                DBサービス一覧:
+                  summary: DBサービス一覧
+                  value:
+                    items:
+                      - service_srn: srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+                        name: example-db
+                        db:
+                          version: 9.7.4
+                          instance_type: 4core_8gb_100gb
+                          topology: single
+                          port: 3306
+                        state: running
+                        backup:
+                          enabled: false
+                        maintenance:
+                          day_of_week: mon
+                          start_time: '02:00'
+                        monitoring_suite:
+                          enabled: false
+                        deletion_protection: false
+                        created_at: '2026-12-01T10:00:00.000+09:00'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 情報参照
+    post:
+      operationId: createDbService
+      summary: DBサービスを作成
+      description: MySQLのDBサービスを作成します。
+      parameters: []
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProvisionResponse'
+              examples:
+                作成要求の受付:
+                  summary: 作成要求の受付
+                  value:
+                    service_srn: srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+                    operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                入力不正:
+                  summary: 入力不正
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: bad_request
+                    error_msg: invalid db service input
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                操作が許可されていない場合:
+                  summary: 操作が許可されていない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: forbidden
+                    error_msg: Forbidden
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                作成数の上限超過:
+                  summary: 作成数の上限超過
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: conflict
+                    error_msg: db service creation limit reached
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - ライフサイクル
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProvisionRequest'
+            examples:
+              作成要求の受付:
+                summary: 作成要求の受付
+                value:
+                  name: example-db
+                  db:
+                    engine_version: 9.7.4
+                    instance_type: 4core_8gb_100gb
+                    topology: single
+                    user: db_admin
+                    password: Example-password-123!
+                  backup:
+                    enabled: false
+                  maintenance:
+                    day_of_week: mon
+                    start_time: '02:00'
+                  monitoring_suite:
+                    enabled: false
+  /database-services/{resource_id}:
+    delete:
+      operationId: deleteDbService
+      summary: DBサービスを削除
+      description: |-
+        指定したDBサービスを削除します。
+
+        削除保護が無効で、状態が`stopped`または`failed`の場合に要求を受け付けます。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncAcceptResponse'
+              examples:
+                削除受付:
+                  summary: 削除受付
+                  value:
+                    operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                操作が許可されていない場合:
+                  summary: 操作が許可されていない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: forbidden
+                    error_msg: Forbidden
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                削除条件との競合:
+                  summary: 削除条件との競合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: conflict
+                    error_msg: db service operation conflicts with its current state or constraints
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - ライフサイクル
+    get:
+      operationId: readDbService
+      summary: DBサービス情報を取得
+      description: 指定したDBサービスの情報を取得します。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbService'
+              examples:
+                サービス情報:
+                  summary: サービス情報
+                  value:
+                    service_srn: srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+                    name: example-db
+                    db:
+                      version: 9.7.4
+                      instance_type: 4core_8gb_100gb
+                      topology: single
+                      port: 3306
+                    state: running
+                    backup:
+                      enabled: false
+                    maintenance:
+                      day_of_week: mon
+                      start_time: '02:00'
+                    monitoring_suite:
+                      enabled: false
+                    deletion_protection: false
+                    created_at: '2026-12-01T10:00:00.000+09:00'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                操作が許可されていない場合:
+                  summary: 操作が許可されていない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: forbidden
+                    error_msg: Forbidden
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 情報参照
+  /database-services/{resource_id}/config:
+    patch:
+      operationId: patchDbServiceConfig
+      summary: DBサービスの設定を変更
+      description: |-
+        指定したDBサービスの設定を更新します。
+
+        対象は状態が`running`のサービスです。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigChangeAcceptResponse'
+              examples:
+                名前、削除保護、開始時刻を更新:
+                  summary: 名前、削除保護、開始時刻を更新
+                  value:
+                    operation_srn: ''
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                入力不正:
+                  summary: 入力不正
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: bad_request
+                    error_msg: invalid db service input
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                サービス状態との競合:
+                  summary: サービス状態との競合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: conflict
+                    error_msg: db service operation conflicts with its current state or constraints
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 設定変更
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigChangeRequest'
+            examples:
+              名前、削除保護、開始時刻を更新:
+                summary: 名前、削除保護、開始時刻を更新
+                value:
+                  name: example-db-renamed
+                  deletion_protection: true
+                  maintenance:
+                    start_time: '03:30'
+  /database-services/{resource_id}/notifications:
+    get:
+      operationId: listNotifications
+      summary: DBサービスの通知一覧を取得
+      description: |-
+        指定したDBサービスの通知一覧を取得します。
+
+        アナウンスは含みません。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+        - $ref: '#/components/parameters/Parameters.Limit'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+              examples:
+                通知がない場合:
+                  summary: 通知がない場合
+                  value:
+                    items: []
+                サービス別通知:
+                  summary: サービス別通知
+                  value:
+                    items:
+                      - notification_srn: srnv1:sakura-is1:sakura.database-suite.mysql.notification:019a5566-7788-7999-8aaa-bbccddeeff02
+                        service_srn: srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+                        severity: info
+                        category: system
+                        title: サービスに関するお知らせ
+                        message: 対象DBサービスに関するお知らせです。
+                        created_at: '2026-12-01T10:30:00.000+09:00'
+                        read: false
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                入力不正:
+                  summary: 入力不正
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: bad_request
+                    error_msg: Bad Request
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 情報参照
+  /database-services/{resource_id}/operations:
+    get:
+      operationId: listOperations
+      summary: オペレーション一覧を取得
+      description: |-
+        指定したDBサービスのオペレーション一覧を取得します。
+
+        ページングや取得件数の指定には対応していません。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationListResponse'
+              examples:
+                オペレーションがない場合:
+                  summary: オペレーションがない場合
+                  value:
+                    items: []
+                オペレーション一覧:
+                  summary: オペレーション一覧
+                  value:
+                    items:
+                      - operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+                        operation: start
+                        state: accepted
+                        error: null
+                        started_at: null
+                        ended_at: null
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                入力不正:
+                  summary: 入力不正
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: bad_request
+                    error_msg: Bad Request
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 情報参照
+  /database-services/{resource_id}/password:
+    put:
+      operationId: updateUserPassword
+      summary: DBユーザーのパスワードを変更
+      description: |-
+        指定したDBサービスのDBユーザーパスワードを変更します。
+
+        対象は状態が`running`のサービスです。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncAcceptResponse'
+              examples:
+                パスワード変更要求の受付:
+                  summary: パスワード変更要求の受付
+                  value:
+                    operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                入力不正:
+                  summary: 入力不正
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: bad_request
+                    error_msg: invalid db service input
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                サービス状態との競合:
+                  summary: サービス状態との競合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: conflict
+                    error_msg: db service operation conflicts with its current state or constraints
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 設定変更
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+            examples:
+              パスワード変更要求の受付:
+                summary: パスワード変更要求の受付
+                value:
+                  password: Example-new-password-123!
+  /database-services/{resource_id}/start:
+    post:
+      operationId: startDbService
+      summary: DBサービスを起動
+      description: |-
+        指定したDBサービスを起動します。
+
+        対象は状態が`stopped`の単一構成サービスです。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncAcceptResponse'
+              examples:
+                起動受付:
+                  summary: 起動受付
+                  value:
+                    operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                操作が許可されていない場合:
+                  summary: 操作が許可されていない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: forbidden
+                    error_msg: Forbidden
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                起動条件との競合:
+                  summary: 起動条件との競合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: conflict
+                    error_msg: db service operation conflicts with its current state or constraints
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - ライフサイクル
+  /database-services/{resource_id}/stop:
+    post:
+      operationId: stopDbService
+      summary: DBサービスを停止
+      description: |-
+        指定したDBサービスを停止します。
+
+        対象は状態が`running`の単一構成サービスです。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncAcceptResponse'
+              examples:
+                停止受付:
+                  summary: 停止受付
+                  value:
+                    operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                操作が許可されていない場合:
+                  summary: 操作が許可されていない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: forbidden
+                    error_msg: Forbidden
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象サービスが見つからない場合:
+                  summary: 対象サービスが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: db service not found
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                停止条件との競合:
+                  summary: 停止条件との競合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: conflict
+                    error_msg: db service operation conflicts with its current state or constraints
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - ライフサイクル
+  /operations/{resource_id}:
+    get:
+      operationId: readOperation
+      summary: オペレーション情報を取得
+      description: 指定したオペレーションの情報を取得します。
+      parameters:
+        - $ref: '#/components/parameters/Parameters.ResourceIdPath'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+              examples:
+                失敗したオペレーション:
+                  summary: 失敗したオペレーション
+                  value:
+                    operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+                    operation: start
+                    state: failed
+                    error:
+                      error_id: 019a5566-7788-7999-8aaa-bbccddeeff01
+                      resource_id: 019a5566-7788-7999-8aaa-bbccddeeff00
+                      message: operation failed
+                    started_at: '2026-12-01T10:00:00.000+09:00'
+                    ended_at: '2026-12-01T10:01:00.000+09:00'
+                受付済みで未開始のオペレーション:
+                  summary: 受付済みで未開始のオペレーション
+                  value:
+                    operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+                    operation: start
+                    state: accepted
+                    error: null
+                    started_at: null
+                    ended_at: null
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                認証失敗:
+                  summary: 認証失敗
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: unauthorized
+                    error_msg: Unauthorized
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                操作が許可されていない場合:
+                  summary: 操作が許可されていない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: forbidden
+                    error_msg: Forbidden
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+              examples:
+                対象オペレーションが見つからない場合:
+                  summary: 対象オペレーションが見つからない場合
+                  value:
+                    serial: 4f464bf7db102d5e8e2092876506bc77
+                    error_code: not_found
+                    error_msg: operation not found
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPError'
+      tags:
+        - 情報参照
+security:
+  - BasicAuth: []
+components:
+  parameters:
+    Parameters.Limit:
+      name: limit
+      in: query
+      required: false
+      description: 取得する最大件数（1〜1000件）です。省略時は100件です。
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 100
+    Parameters.ResourceIdPath:
+      name: resource_id
+      in: path
+      required: true
+      description: 対象リソースのUUID v7です。SRN全体ではなく末尾のUUIDを指定します。
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+  schemas:
+    Announcement:
+      type: object
+      required:
+        - announcement_srn
+        - severity
+        - category
+        - title
+        - message
+        - created_at
+        - read
+      properties:
+        announcement_srn:
+          $ref: '#/components/schemas/SRN'
+          description: アナウンスのSRNです。リソース種は`announcement`です。
+        severity:
+          $ref: '#/components/schemas/AnnouncementSeverity'
+          description: アナウンスの重要度です。`info`は情報、`warning`は注意、`error`はエラーを示します。
+        category:
+          $ref: '#/components/schemas/AnnouncementCategory'
+          description: アナウンスのカテゴリです。`maintenance`はメンテナンス、`security`はセキュリティ、`system`はシステムを示します。
+        title:
+          type: string
+          description: アナウンスの件名です。
+        message:
+          type: string
+          description: アナウンスの本文です。
+        created_at:
+          $ref: '#/components/schemas/JstDateTime'
+          description: アナウンスの作成日時です。
+        read:
+          type: boolean
+          description: 保存されている既読状態です。`true`は既読、`false`は未読を示します。
+      description: 特定のDBサービスに紐づかないアナウンスです。
+    AnnouncementCategory:
+      type: string
+      description: アナウンスのカテゴリです。`maintenance`はメンテナンス、`security`はセキュリティ、`system`はシステムを示します。
+    AnnouncementListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Announcement'
+          description: 作成日時、UUIDの降順で並ぶアナウンスです。該当するアナウンスがなければ空配列を返します。
+      description: アナウンスの一覧です。
+    AnnouncementSeverity:
+      type: string
+      description: アナウンスの重要度です。`info`は情報、`warning`は注意、`error`はエラーを示します。
+    AsyncAcceptResponse:
+      type: object
+      required:
+        - operation_srn
+      properties:
+        operation_srn:
+          $ref: '#/components/schemas/SRN'
+          description: 受付時に発番したオペレーションのSRNです。
+          examples:
+            - srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+      description: 非同期要求の受付応答です。処理の完了を示すものではありません。
+      examples:
+        - operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+    BackupConfig:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          description: 自動バックアップの有効／無効を示します。
+      description: 保存されている自動バックアップ設定です。
+    BackupConfigUpdateRequest:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          enum:
+            - false
+          description: '`false`を必ず指定します。'
+      description: 自動バックアップの設定を無効化します。
+      additionalProperties: false
+    ConfigChangeAcceptResponse:
+      type: object
+      required:
+        - operation_srn
+      properties:
+        operation_srn:
+          type: string
+          enum:
+            - ''
+          description: 設定変更ではオペレーションを作成しないため、常に空文字列です。
+          examples:
+            - ''
+      description: 設定変更の受付応答です。オペレーションは作成せず、空文字列を返します。
+      examples:
+        - operation_srn: ''
+    ConfigChangeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[\p{Zs}]*[^\p{Zs}\p{C}\p{Zl}\p{Zp}][^\p{C}\p{Zl}\p{Zp}]*$
+          description: DBサービスの名前です。作成時と同じ1〜64文字の制約があり、省略時は現在値を維持します。`null`は指定できません。
+        monitoring_suite:
+          $ref: '#/components/schemas/MonitoringSuiteUpdateRequest'
+          description: 監視連携の設定です。省略時は現在値を維持します。`null`は指定できません。
+        deletion_protection:
+          type: boolean
+          description: '`true`で削除保護を有効にし、`false`で解除します。省略時は現在値を維持します。`null`は指定できません。'
+        maintenance:
+          $ref: '#/components/schemas/MaintenanceUpdateRequest'
+          description: 計画メンテナンスの設定です。省略時は現在値を維持します。`null`は指定できません。
+        backup:
+          $ref: '#/components/schemas/BackupConfigUpdateRequest'
+          description: 自動バックアップの設定です。省略時は現在値を維持します。`null`は指定できません。
+      description: |-
+        サービス設定を部分更新します。指定した項目だけを更新し、省略した項目は現在値を維持します。
+        1つ以上の項目を指定してください。`null`による削除や初期化はできません。
+      examples:
+        - name: example-db-renamed
+          deletion_protection: true
+          maintenance:
+            start_time: '03:30'
+      minProperties: 1
+    DayOfWeek:
+      type: string
+      enum:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+      description: 計画メンテナンスの曜日です。月曜から日曜を`mon`、`tue`、`wed`、`thu`、`fri`、`sat`、`sun`で指定します。
+    DbPassword:
+      type: string
+      minLength: 12
+      maxLength: 128
+      pattern: ^[\x20-\x7E]+$
+      format: password
+      description: DBユーザーのパスワードです。12〜128文字の印字可能ASCII文字（空白を含む`0x20`〜`0x7E`）を指定します。nullは指定できません。
+      examples:
+        - Example-password-123!
+    DbService:
+      type: object
+      required:
+        - service_srn
+        - name
+        - db
+        - state
+        - backup
+        - maintenance
+        - monitoring_suite
+        - deletion_protection
+        - created_at
+      properties:
+        service_srn:
+          $ref: '#/components/schemas/SRN'
+          description: DBサービスのSRNです。URLの`resource_id`には末尾のUUIDを指定します。
+          examples:
+            - srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+        name:
+          type: string
+          description: 利用者が指定したサービス名です。DBユーザー名とは別に、サービスを識別するために使用します。
+        db:
+          $ref: '#/components/schemas/DbServiceDatabase'
+          description: MySQLのバージョン、インスタンスタイプ、構成、接続ポートです。
+        state:
+          $ref: '#/components/schemas/DbServiceState'
+          description: 現在のサービス状態です。
+        backup:
+          $ref: '#/components/schemas/BackupConfig'
+          description: 保存されている自動バックアップ設定です。
+        maintenance:
+          $ref: '#/components/schemas/MaintenanceSummary'
+          description: 保存されている計画メンテナンス設定です。
+        monitoring_suite:
+          $ref: '#/components/schemas/MonitoringSuiteSummary'
+          description: 保存されている監視連携設定です。設定が反映されたかどうかは示しません。
+        deletion_protection:
+          type: boolean
+          description: 削除保護の有効／無効です。`true`の場合、削除要求は拒否されます。作成時は`false`です。
+        created_at:
+          $ref: '#/components/schemas/JstDateTime'
+          description: サービスを作成した日時です。
+      description: DBサービスの設定と状態です。パスワードは含みません。
+      examples:
+        - service_srn: srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+          name: example-db
+          db:
+            version: 9.7.4
+            instance_type: 4core_8gb_100gb
+            topology: single
+            port: 3306
+          state: running
+          backup:
+            enabled: false
+          maintenance:
+            day_of_week: mon
+            start_time: '02:00'
+          monitoring_suite:
+            enabled: false
+          deletion_protection: false
+          created_at: '2026-12-01T10:00:00.000+09:00'
+    DbServiceDatabase:
+      type: object
+      required:
+        - version
+        - instance_type
+        - topology
+        - port
+      properties:
+        version:
+          type: string
+          description: MySQLのバージョン番号です。エンジン名は含みません。
+        instance_type:
+          type: string
+          description: インスタンスタイプの識別子です。vCPU、メモリ、ディスク容量を表します。
+        topology:
+          $ref: '#/components/schemas/Topology'
+          description: サービスの構成です。
+        port:
+          type: integer
+          description: MySQLへの接続に使用するTCPポート番号です。
+      description: DBサービスで使用するMySQLの構成です。
+    DbServiceListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbService'
+          description: 削除済みでないDBサービスです。作成日時、UUIDの降順で返します。
+      description: DBサービスの一覧です。該当するサービスがなければ空配列を返します。
+    DbServiceState:
+      type: string
+      enum:
+        - running
+        - stopped
+        - failed
+        - deleted
+        - operating
+        - maintaining
+      description: DBサービスの状態です。`running`は稼働中、`stopped`は停止中、`failed`は操作失敗、`deleted`は削除済み、`operating`は操作中、`maintaining`はメンテナンス中を示します。
+    DbVersion:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          type: string
+          pattern: ^[0-9]+\.[0-9]+(\.[0-9]+)?$
+          description: MySQLのバージョン番号です。エンジン名を含まない数値の`MAJOR.MINOR`または`MAJOR.MINOR.PATCH`形式です。
+      description: MySQLバージョンカタログの項目です。
+    DbVersionCatalogEntry:
+      type: object
+      required:
+        - versions
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbVersion'
+          description: 作成時の`engine_version`に指定できるバージョンです。
+      description: MySQLバージョンの一覧です。
+    DbVersionCatalogResponse:
+      type: object
+      required:
+        - catalog
+      properties:
+        catalog:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbVersionCatalogEntry'
+          description: MySQLバージョンの一覧です。エンジン名はこのAPIの対象であるMySQLに固定されています。
+      description: MySQLバージョンカタログです。
+    HHMM:
+      type: string
+      pattern: ^([01][0-9]|2[0-3]):(00|30)$
+      description: JSTの時刻です。`00:00`〜`23:30`の範囲で30分刻みに指定します。分は`00`または`30`です。
+      examples:
+        - '02:00'
+    HTTPError:
+      type: object
+      required:
+        - serial
+        - error_code
+        - error_msg
+      properties:
+        serial:
+          type: string
+          description: リクエストを識別する文字列です。お問い合わせの際にお知らせください。エラーの発生状況によっては空文字列になる場合があります。
+        error_code:
+          type: string
+          enum:
+            - bad_request
+            - unauthorized
+            - forbidden
+            - not_found
+            - method_not_allowed
+            - conflict
+            - unsupported_media_type
+            - not_implemented
+            - internal_server_error
+          description: HTTPエラー分類です。個別の拒否理由は含みません。
+        error_msg:
+          type: string
+          description: エラー内容の説明です。機械的な判定には使用しないでください。
+      description: 同期HTTPエラーの形式です。追加の応答項目があってもクライアントは無視してください。
+      examples:
+        - serial: 4f464bf7db102d5e8e2092876506bc77
+          error_code: internal_server_error
+          error_msg: Internal Server Error
+      additionalProperties: true
+    InstanceTypeCatalogEntry:
+      type: object
+      required:
+        - instance_type
+        - cpu
+        - memory_gb
+        - disk_gb
+        - status
+      properties:
+        instance_type:
+          type: string
+          pattern: ^[0-9]+core_[0-9]+gb_[0-9]+gb$
+          description: 作成時の`instance_type`に指定する識別子です。`<cpu>core_<memory>gb_<disk>gb`形式です。
+        cpu:
+          type: integer
+          minimum: 1
+          description: vCPUのコア数です。
+        memory_gb:
+          type: integer
+          minimum: 1
+          description: メモリ容量（GiB）です。
+        disk_gb:
+          type: integer
+          minimum: 1
+          description: データ用ディスクの容量（GiB）です。OS用ディスクの容量は含みません。
+        status:
+          type: string
+          enum:
+            - available
+            - deprecated
+          description: '`available`は新規作成で選択できます。`deprecated`は廃止予定で、既存サービスの参照に限り使用できます。'
+      description: インスタンスタイプカタログの項目です。
+    InstanceTypeCatalogResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstanceTypeCatalogEntry'
+          description: インスタンスタイプの一覧です。作成時は`status`が`available`の項目を選択します。
+      description: インスタンスタイプカタログです。
+    JstDateTime:
+      type: string
+      format: date-time
+      description: タイムゾーンを含むRFC 3339形式の日時です。`Z`はUTC、`+09:00`はJSTを示します。小数秒はミリ秒単位です。
+      examples:
+        - '2026-12-01T10:00:00.000+09:00'
+    MaintenanceSummary:
+      type: object
+      required:
+        - day_of_week
+        - start_time
+      properties:
+        day_of_week:
+          $ref: '#/components/schemas/DayOfWeek'
+          description: 計画メンテナンスの曜日です。
+        start_time:
+          $ref: '#/components/schemas/HHMM'
+          description: 計画メンテナンスの開始時刻（JST）です。
+      description: 保存されている計画メンテナンス設定です。
+    MaintenanceUpdateRequest:
+      type: object
+      properties:
+        day_of_week:
+          $ref: '#/components/schemas/DayOfWeek'
+          description: 計画メンテナンスの曜日です。省略時は現在値を維持します。`null`は指定できません。
+        start_time:
+          $ref: '#/components/schemas/HHMM'
+          description: 計画メンテナンスの開始時刻（JST、30分刻み）です。省略時は現在値を維持します。`null`は指定できません。
+      description: メンテナンス設定を部分更新します。`day_of_week`と`start_time`の少なくとも一方を指定してください。
+      minProperties: 1
+    MonitoringSuiteSummary:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          description: 監視連携の設定値です。設定が反映されたかどうかは示しません。
+      description: 保存されている監視連携設定です。
+    MonitoringSuiteUpdateRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          enum:
+            - false
+          description: '`false`のみ指定できます。監視連携の有効化には対応していません。省略時は現在値を維持します。`null`は指定できません。'
+      description: 監視連携の設定を部分更新します。無効化のみ指定できます。空のオブジェクトだけでは更新されません。
+    Notification:
+      type: object
+      required:
+        - notification_srn
+        - service_srn
+        - severity
+        - category
+        - title
+        - message
+        - created_at
+        - read
+      properties:
+        notification_srn:
+          $ref: '#/components/schemas/SRN'
+          description: 通知のSRNです。リソース種は`notification`です。
+        service_srn:
+          $ref: '#/components/schemas/SRN'
+          description: 通知対象のDBサービスのSRNです。
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+          description: 通知の重要度です。`info`は情報、`warning`は注意、`error`はエラーを示します。
+        category:
+          $ref: '#/components/schemas/NotificationCategory'
+          description: 通知のカテゴリです。`maintenance`はメンテナンス、`security`はセキュリティ、`system`はシステムを示します。
+        title:
+          type: string
+          description: 通知の件名です。
+        message:
+          type: string
+          description: 通知の本文です。
+        created_at:
+          $ref: '#/components/schemas/JstDateTime'
+          description: 通知の作成日時です。
+        read:
+          type: boolean
+          description: 保存されている既読状態です。`true`は既読、`false`は未読を示します。
+      description: サービス別通知です。
+    NotificationCategory:
+      type: string
+      description: 通知のカテゴリです。`maintenance`はメンテナンス、`security`はセキュリティ、`system`はシステムを示します。
+    NotificationListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+          description: 作成日時、UUIDの降順で並ぶ通知です。該当する通知がなければ空配列を返します。
+      description: サービス別通知の一覧です。
+    NotificationSeverity:
+      type: string
+      description: 通知の重要度です。`info`は情報、`warning`は注意、`error`はエラーを示します。
+    Operation:
+      type: object
+      required:
+        - operation_srn
+        - operation
+        - state
+      properties:
+        operation_srn:
+          $ref: '#/components/schemas/SRN'
+          description: オペレーションのSRNです。
+          examples:
+            - srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+        operation:
+          $ref: '#/components/schemas/OperationType'
+          description: 操作種別です。`provision`はDBサービスの作成、`start`は起動、`stop`は停止、`delete`は削除、`change_password`はDBユーザーパスワードの変更を示します。
+        state:
+          $ref: '#/components/schemas/OperationState'
+          description: オペレーションの現在の状態です。`accepted`は受付済み、`running`は実行中、`succeeded`は成功、`failed`は失敗を示します。`cancelled`は予約値で、現時点でオペレーションの取消操作は提供していません。
+        error:
+          anyOf:
+            - $ref: '#/components/schemas/OperationError'
+            - type: 'null'
+          description: 操作のエラーです。エラーがない場合は`null`を返します。`error_id`にはオペレーションのUUIDを使用します。
+        started_at:
+          anyOf:
+            - $ref: '#/components/schemas/JstDateTime'
+            - type: 'null'
+          description: 操作の開始日時です。未開始の場合は`null`を返します。
+        ended_at:
+          anyOf:
+            - $ref: '#/components/schemas/JstDateTime'
+            - type: 'null'
+          description: 操作の終了日時です。未終了の場合は`null`を返します。
+      description: オペレーションの状態です。
+      examples:
+        - operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+          operation: start
+          state: accepted
+          error: null
+          started_at: null
+          ended_at: null
+    OperationError:
+      type: object
+      required:
+        - error_id
+        - message
+      properties:
+        error_id:
+          $ref: '#/components/schemas/ResourceId'
+          description: 同じオペレーションの取得間で変わらないオペレーションIDです。
+        resource_id:
+          type: string
+          maxLength: 60
+          description: 操作対象のUUID。対象に紐づかないエラーでは省略します。nullは返しません。
+        message:
+          type: string
+          description: 操作の失敗理由です。
+      description: オペレーションの失敗情報です。HTTPエラー応答とは別の形式です。
+      examples:
+        - error_id: 019a5566-7788-7999-8aaa-bbccddeeff01
+          resource_id: 019a5566-7788-7999-8aaa-bbccddeeff00
+          message: operation failed
+    OperationListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Operation'
+          description: 最大100件のオペレーションです。開始日時、作成日時、UUIDの降順で返し、未開始のものは開始済みのものより後に並びます。
+      description: オペレーションの一覧です。該当する操作がなければ空配列を返します。
+    OperationState:
+      type: string
+      description: オペレーションの状態です。`accepted`は受付済み、`running`は実行中、`succeeded`は成功、`failed`は失敗を示します。`cancelled`は予約値で、現時点でオペレーションの取消操作は提供していません。
+    OperationType:
+      type: string
+      description: オペレーションの種別です。`provision`はDBサービスの作成、`start`は起動、`stop`は停止、`delete`は削除、`change_password`はDBユーザーパスワードの変更を示します。
+    PasswordChangeRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          $ref: '#/components/schemas/DbPassword'
+          description: 新しいDBユーザーパスワードです。12〜128文字の印字可能ASCII文字を指定します。必須で、`null`は指定できません。
+      description: DBユーザーパスワードの変更要求です。
+      examples:
+        - password: Example-new-password-123!
+    ProvisionBackup:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          enum:
+            - false
+          description: '`false`を必ず指定します。'
+      description: 作成時の自動バックアップ設定です。
+      additionalProperties: false
+    ProvisionDatabase:
+      type: object
+      required:
+        - engine_version
+        - instance_type
+        - topology
+        - user
+        - password
+      properties:
+        engine_version:
+          type: string
+          maxLength: 16
+          pattern: ^[0-9]+\.[0-9]+(\.[0-9]+)?$
+          description: MySQLのバージョン番号（最大16文字）です。数値の`MAJOR.MINOR`または`MAJOR.MINOR.PATCH`形式で、バージョンカタログにある値を指定します。
+        instance_type:
+          type: string
+          maxLength: 64
+          pattern: ^[0-9]+core_[0-9]+gb_[0-9]+gb$
+          description: インスタンスタイプの識別子（最大64文字）です。`<cpu>core_<memory>gb_<disk>gb`形式で、カタログの`available`の値を指定します。例：`4core_8gb_100gb`。
+        topology:
+          type: string
+          enum:
+            - single
+          description: 作成する構成です。`single`のみ指定できます。
+        user:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: ^[a-z][a-z0-9_]{0,31}$
+          description: DBユーザー名（1〜32文字）です。先頭は英小文字、その後は英小文字、数字、アンダースコアを指定できます。サービス名とは別に指定します。
+        password:
+          $ref: '#/components/schemas/DbPassword'
+          description: DBユーザーのパスワードです。12〜128文字の印字可能ASCII文字を指定します。応答には含まれません。
+      description: MySQLの作成設定です。各項目は必須で、`null`は指定できません。
+    ProvisionMaintenance:
+      type: object
+      required:
+        - day_of_week
+        - start_time
+      properties:
+        day_of_week:
+          $ref: '#/components/schemas/DayOfWeek'
+          description: 計画メンテナンスの曜日です。
+        start_time:
+          $ref: '#/components/schemas/HHMM'
+          description: 計画メンテナンスの開始時刻（JST、30分刻み）です。
+      description: 作成時の計画メンテナンス設定です。両項目とも必須で、`null`は指定できません。
+    ProvisionMonitoringSuite:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          enum:
+            - false
+          description: '`false`のみ指定できます。省略した場合も無効になり、`null`は指定できません。'
+      description: 作成時の監視連携設定です。
+    ProvisionRequest:
+      type: object
+      required:
+        - name
+        - db
+        - backup
+        - maintenance
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[\p{Zs}]*[^\p{Zs}\p{C}\p{Zl}\p{Zp}][^\p{C}\p{Zl}\p{Zp}]*$
+          description: DBサービスの名前（1〜64文字）です。空白だけの値、Unicodeの制御文字、改行区切りは指定できません。前後の空白は保持します。
+        db:
+          $ref: '#/components/schemas/ProvisionDatabase'
+          description: MySQLの構成とDBユーザーの認証情報です。
+        backup:
+          $ref: '#/components/schemas/ProvisionBackup'
+          description: 自動バックアップの設定です。`enabled`には`false`を指定します。
+        maintenance:
+          $ref: '#/components/schemas/ProvisionMaintenance'
+          description: 計画メンテナンスの曜日と開始時刻です。
+        monitoring_suite:
+          $ref: '#/components/schemas/ProvisionMonitoringSuite'
+          description: 監視連携の設定です。省略した場合は無効になり、`null`は指定できません。
+      description: DBサービスの作成要求です。`name`、`db`、`backup`、`maintenance`は必須で、`null`は指定できません。
+      examples:
+        - name: example-db
+          db:
+            engine_version: 9.7.4
+            instance_type: 4core_8gb_100gb
+            topology: single
+            user: db_admin
+            password: Example-password-123!
+          backup:
+            enabled: false
+          maintenance:
+            day_of_week: mon
+            start_time: '02:00'
+          monitoring_suite:
+            enabled: false
+    ProvisionResponse:
+      type: object
+      required:
+        - operation_srn
+        - service_srn
+      properties:
+        operation_srn:
+          $ref: '#/components/schemas/SRN'
+          description: 作成オペレーションのSRNです。
+          examples:
+            - srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+        service_srn:
+          $ref: '#/components/schemas/SRN'
+          description: 新しく発番したDBサービスのSRNです。
+          examples:
+            - srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+      description: DBサービス作成の受付応答です。新しいサービスとオペレーションのSRNを返します。
+      examples:
+        - operation_srn: srnv1:sakura-is1:sakura.database-suite.mysql.operation:019a5566-7788-7999-8aaa-bbccddeeff01
+          service_srn: srnv1:sakura-is1:sakura.database-suite.mysql.database-service:019a5566-7788-7999-8aaa-bbccddeeff00
+    ResourceId:
+      type: string
+      pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$
+      description: リソースのUUID v7。SRN全体ではなく、ハイフンを含む36文字のUUIDを指定します。
+      examples:
+        - 019a5566-7788-7999-8aaa-bbccddeeff00
+    SRN:
+      type: string
+      description: |-
+        リソースを識別するSRN。
+        形式は `srnv1:<location>:sakura.database-suite.mysql.<resource>:<UUID v7>` で、ロケーションには `sakura-is1` を使用します。
+        URLの `resource_id` には末尾のUUIDだけを指定します。
+    Topology:
+      type: string
+      enum:
+        - single
+        - cluster
+      description: DBサービスの構成です。`single`は単一構成、`cluster`は冗長構成を示します。作成時に指定できるのは`single`です。
+  securitySchemes:
+    BasicAuth:
+      type: http
+      scheme: Basic
+      description: HTTP Basic認証を使用します。ユーザー名にはAPIキーのアクセストークンを、パスワードにはアクセストークンシークレットを指定します。
+servers:
+  - url: https://secure.sakura.ad.jp/cloud/zone/is1a/api/database-suite/1.0/mysql
+    description: DBスイート
+    variables: {}

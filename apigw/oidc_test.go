@@ -136,11 +136,11 @@ func (idp *fakeIdP) sign(t *testing.T, aud string, exp time.Time) string {
 
 func createOidcConfig(t *testing.T, client *v1.Client, cfg *v1.Oidc) uuid.UUID {
 	t.Helper()
-	res, err := client.AddOidc(t.Context(), cfg)
+	res, err := client.CreateOidc(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, ok := res.(*v1.AddOidcCreated)
+	created, ok := res.(*v1.CreateOidcCreated)
 	if !ok {
 		t.Fatalf("add oidc response = %T", res)
 	}
@@ -229,7 +229,7 @@ func TestDataPlaneOidcBearer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		group, err := apigwsdk.NewGroupOp(client).Create(t.Context(), &v1.Group{Name: v1.NewOptName("oidc_acl_group")})
+		group, err := apigwsdk.NewGroupOp(client).Create(t.Context(), &v1.Group{Name: "oidc_acl_group"})
 		if err != nil {
 			t.Fatal(err)
 		}

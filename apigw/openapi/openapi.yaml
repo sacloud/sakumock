@@ -1,7 +1,7 @@
 openapi: 3.0.3
 
 info:
-  version: 2.1.0
+  version: 2.2.0
   title: API Gateway 正式版 APIドキュメント
   # description: "---\n"
   contact:
@@ -185,7 +185,7 @@ paths:
         - サービス
       summary: Service登録API
       description: アップストリームのエンドポイント情報である Service を登録します。
-      operationId: addService
+      operationId: createService
       requestBody:
         content:
           application/json:
@@ -224,7 +224,7 @@ paths:
         - サービス
       summary: Service一覧照会API
       description: 登録した Service の一覧を取得します。
-      operationId: getServices
+      operationId: listServices
       responses:
         "200":
           description: 成功時のレスポンス
@@ -253,7 +253,7 @@ paths:
         - サービス
       summary: Service詳細照会API
       description: 登録した Service の詳細情報を取得します。
-      operationId: getServiceById
+      operationId: readService
       parameters:
         - $ref: "#/components/parameters/ServiceID"
       responses:
@@ -329,7 +329,7 @@ paths:
         - サービス
       summary: Route登録API
       description: 登録した Service に対して、公開するエンドポイントとして Route を登録します。<br> 各 Route の認証設定は全て Service の設定に準じます。
-      operationId: addRoute
+      operationId: createRoute
       parameters:
         - $ref: "#/components/parameters/ServiceID"
       requestBody:
@@ -368,7 +368,7 @@ paths:
         - サービス
       summary: Service Route一覧照会API
       description: Service に登録した Route の一覧を取得します。
-      operationId: getServiceRoutes
+      operationId: listRoutes
       parameters:
         - $ref: "#/components/parameters/ServiceID"
       responses:
@@ -401,7 +401,7 @@ paths:
         - サービス
       summary: Route詳細照会API
       description: Service に登録した Route の詳細情報を取得します。
-      operationId: getRoute
+      operationId: readRoute
       parameters:
         - $ref: "#/components/parameters/ServiceID"
         - $ref: "#/components/parameters/RouteID"
@@ -481,7 +481,7 @@ paths:
         - サービス
       summary: Route認可情報更新API
       description: 登録した Route に対してアクセス可能な Group を登録します。<br> 登録しない場合は全てのUserがアクセス可能になります。
-      operationId: upsertRouteAuthorization
+      operationId: updateRouteAuthorization
       parameters:
         - $ref: "#/components/parameters/ServiceID"
         - $ref: "#/components/parameters/RouteID"
@@ -506,7 +506,7 @@ paths:
         - サービス
       summary: Route認可情報取得API
       description: Route に登録した認可情報を取得します。
-      operationId: getRouteAuthorization
+      operationId: readRouteAuthorization
       parameters:
         - $ref: "#/components/parameters/ServiceID"
         - $ref: "#/components/parameters/RouteID"
@@ -545,7 +545,7 @@ paths:
         - **replace**: 設定した Key と同名の Key がリクエストに存在する場合、Value の値を置換します。
         - **add**: 設定した値をリクエストに追加します。同名の Key がリクエストに存在しない場合に機能します。
         - **append**: 設定した値をリクエストに追加します。同名の Key がリクエストに存在する場合は Value に追記します。
-      operationId: upsertRequestTransformation
+      operationId: updateRequestTransformation
       parameters:
         - $ref: "#/components/parameters/ServiceID"
         - $ref: "#/components/parameters/RouteID"
@@ -568,7 +568,7 @@ paths:
         - サービス
       summary: Route Request変換情報取得API
       description: Route に登録したリクエスト変換情報を取得します。
-      operationId: getRequestTransformation
+      operationId: readRequestTransformation
       parameters:
         - $ref: "#/components/parameters/ServiceID"
         - $ref: "#/components/parameters/RouteID"
@@ -607,7 +607,7 @@ paths:
         - **add**: 設定した値をレスポンスに追加します。同名の Key がレスポンスに存在しない場合に機能します。
         - **append**: 設定した値をレスポンスに追加します。同名の Key がレスポンスに存在する場合は Value に追記します。
         - **ifStatusCode**: 設定した場合、アップストリームからのレスポンスコードが設定した値と一致する場合に、各種変換が機能します。
-      operationId: upsertResponseTransformation
+      operationId: updateResponseTransformation
       parameters:
         - $ref: "#/components/parameters/ServiceID"
         - $ref: "#/components/parameters/RouteID"
@@ -632,7 +632,7 @@ paths:
         - サービス
       summary: Route Response変換情報取得API
       description: Route に登録したレスポンス変換情報を取得します。
-      operationId: getResponseTransformation
+      operationId: readResponseTransformation
       parameters:
         - $ref: "#/components/parameters/ServiceID"
         - $ref: "#/components/parameters/RouteID"
@@ -663,7 +663,7 @@ paths:
         - ユーザー
       summary: User登録API
       description: 認証情報を設定する User を登録します。<br> User のIP制限設定は、Route にIP制限が設定されていない場合に機能します。
-      operationId: addUser
+      operationId: createUser
       requestBody:
         description: Create a User
         content:
@@ -697,7 +697,7 @@ paths:
         - ユーザー
       summary: User一覧照会API
       description: 登録した User の一覧を取得します。
-      operationId: getUsers
+      operationId: listUsers
       responses:
         "200":
           description: 成功時のレスポンス
@@ -727,7 +727,7 @@ paths:
         - ユーザー
       summary: User詳細照会API
       description: 登録した User の詳細情報を取得します。
-      operationId: getUser
+      operationId: readUser
       parameters:
         - $ref: "#/components/parameters/UserID"
       responses:
@@ -804,7 +804,7 @@ paths:
         - ユーザー
       summary: User所属Group照会API
       description: 登録した Group の一覧を取得します。<br> 指定した User が各 Group に所属しているかどうかの情報も含めて返却します。
-      operationId: getUserGroup
+      operationId: listUserGroups
       parameters:
         - $ref: "#/components/parameters/UserID"
       responses:
@@ -863,7 +863,7 @@ paths:
         - ユーザー
       summary: User認証情報取得API
       description: User に登録された認証情報を取得します。<br> なお、パスワード、シークレットなどの機密情報は取得できません。
-      operationId: getUserAuthentication
+      operationId: readUserAuthentication
       parameters:
         - $ref: "#/components/parameters/UserID"
       responses:
@@ -894,7 +894,7 @@ paths:
         - ユーザー
       summary: User認証情報更新API
       description: User に認証情報を登録します。
-      operationId: upsertUserAuthentication
+      operationId: updateUserAuthentication
       parameters:
         - $ref: "#/components/parameters/UserID"
       requestBody:
@@ -919,7 +919,7 @@ paths:
         - グループ
       summary: Group一覧照会API
       description: 登録した Group の一覧を取得します。
-      operationId: getGroups
+      operationId: listGroups
       responses:
         "200":
           description: 成功時のレスポンス
@@ -948,7 +948,7 @@ paths:
         - グループ
       summary: Group登録API
       description: 新しい Group を登録します。<br> Group は User を分類し、アクセス制御を管理するために使用されます。
-      operationId: addGroup
+      operationId: createGroup
       requestBody:
         description: Create a Group
         content:
@@ -985,7 +985,7 @@ paths:
         - グループ
       summary: Group詳細照会API
       description: 登録した Group の詳細情報を取得します。
-      operationId: getGroup
+      operationId: readGroup
       parameters:
         - $ref: "#/components/parameters/GroupID"
       responses:
@@ -1061,7 +1061,7 @@ paths:
         - ドメイン
       summary: Domain登録API
       description: route の host で使用するドメインを登録します。
-      operationId: addDomain
+      operationId: createDomain
       requestBody:
         description: Create a Domain
         content:
@@ -1097,7 +1097,7 @@ paths:
         - ドメイン
       summary: Domain一覧照会API
       description: 登録した Domain の一覧を取得します。
-      operationId: getDomains
+      operationId: listDomains
       responses:
         "200":
           description: 成功時のレスポンス
@@ -1109,8 +1109,6 @@ paths:
                   - apigw
                 properties:
                   apigw:
-                    type: object
-                    properties:
                     $ref: "#/components/schemas/DomainDTO"
         "400":
           $ref: "#/components/responses/BadRequestResponse"
@@ -1171,7 +1169,7 @@ paths:
         - 証明書
       summary: Certificate登録API
       description: SSL証明書を登録します。
-      operationId: addCertificate
+      operationId: createCertificate
       requestBody:
         description: Create a Certificate
         content:
@@ -1207,7 +1205,7 @@ paths:
         - 証明書
       summary: Certificate一覧照会API
       description: 登録した Certificate の一覧を取得します。
-      operationId: getCertificates
+      operationId: listCertificates
       responses:
         "200":
           description: 成功時のレスポンス
@@ -1232,7 +1230,7 @@ paths:
         - 証明書
       summary: AutoCertificate発行 API
       description: 証明書を自動発行します。
-      operationId: postCertificatesAcme
+      operationId: createAcmeCertificate
       requestBody:
         description: 証明書情報
         content:
@@ -1304,7 +1302,7 @@ paths:
         - 証明書
       summary: AutoCertificate有効期限更新 API
       description: 自動発行の証明書有効期限を更新します。
-      operationId: certificatesAcmeRenew
+      operationId: renewAcmeCertificate
       parameters:
         - $ref: "#/components/parameters/CertificateID"
       responses:
@@ -1324,7 +1322,7 @@ paths:
         - 証明書
       summary: AutoCertificate再発行 API
       description: 証明書の識別名または証明書のSANに含めるドメインを更新します。
-      operationId: certificatesAcmeReissue
+      operationId: reissueAcmeCertificate
       parameters:
         - $ref: "#/components/parameters/CertificateID"
       requestBody:
@@ -1353,7 +1351,7 @@ paths:
         - プラン
       summary: プラン一覧照会API
       description: 現在契約可能な API Gateway の料金プランの一覧を取得します。
-      operationId: getPlans
+      operationId: listPlans
       responses:
         "200":
           description: 成功時のレスポンス
@@ -1378,7 +1376,7 @@ paths:
         - サブスクリプション
       summary: 契約API
       description: 選択したプランで API Gateway の利用契約を行います。
-      operationId: subscribe
+      operationId: createSubscription
       requestBody:
         description: 契約情報
         content:
@@ -1400,7 +1398,7 @@ paths:
         - サブスクリプション
       summary: 契約一覧照会API
       description: お客様の API Gateway 契約情報の一覧を取得します。
-      operationId: getSubscriptions
+      operationId: listSubscriptions
       responses:
         "200":
           description: 成功時のレスポンス
@@ -1412,7 +1410,6 @@ paths:
                   - apigw
                 properties:
                   apigw:
-                    type: object
                     $ref: "#/components/schemas/SubscriptionList"
         "401":
           $ref: "#/components/responses/UnauthorizedResponse"
@@ -1424,7 +1421,7 @@ paths:
         - サブスクリプション
       summary: 契約詳細照会API
       description: お客様の API Gateway 契約情報を取得します。<br> 契約が存在する場合は、契約情報と利用中のプラン情報を返却します。
-      operationId: getSubscriptionById
+      operationId: readSubscription
       parameters:
         - $ref: "#/components/parameters/SubscriptionID"
       responses:
@@ -1475,7 +1472,7 @@ paths:
         - サブスクリプション
       summary: 契約解約API
       description: 登録した契約を解約します。
-      operationId: unsubscribe
+      operationId: deleteSubscription
       parameters:
         - $ref: "#/components/parameters/SubscriptionID"
       responses:
@@ -1493,7 +1490,7 @@ paths:
         - OIDC認証
       summary: OIDC認証登録API
       description: OIDC認証の設定値を登録します。
-      operationId: addOidc
+      operationId: createOidc
       requestBody:
         content:
           application/json:
@@ -1532,7 +1529,7 @@ paths:
         - OIDC認証
       summary: OIDC認証一覧照会API
       description: 登録した OIDC認証 の一覧を取得します。
-      operationId: getOidc
+      operationId: listOidc
       responses:
         "200":
           description: 成功時のレスポンス
@@ -1562,7 +1559,7 @@ paths:
         - OIDC認証
       summary: OIDC認証詳細照会API
       description: 登録した OIDC認証 の詳細を取得します。
-      operationId: getOidcById
+      operationId: readOidc
       parameters:
         - $ref: "#/components/parameters/OidcID"
       responses:
@@ -1688,9 +1685,10 @@ components:
         - $ref: "#/components/schemas/Model"
         - properties:
             name:
-              $ref: "#/components/schemas/Name"
               description: 認証名<br>認証名は半角英数字およびアンダースコアのみを許可
               example: "name"
+              allOf:
+                - $ref: "#/components/schemas/Name"
             authenticationMethods:
               $ref: "#/components/schemas/AuthenticationMethods"
             issuer:
@@ -1773,12 +1771,14 @@ components:
         - $ref: "#/components/schemas/Model"
         - properties:
             name:
-              $ref: "#/components/schemas/Name"
               description: Service名<br>Service名は半角英数字およびアンダースコアのみを許可
               example: "serviceName"
+              allOf:
+                - $ref: "#/components/schemas/Name"
             tags:
-              $ref: "#/components/schemas/Tags"
               description: Serviceを検索するためのタグ
+              allOf:
+                - $ref: "#/components/schemas/Tags"
             protocol:
               type: string
               description: Serviceにアクセスするためのプロトコル
@@ -1816,19 +1816,19 @@ components:
               minimum: 1
               maximum: 2147483646
               default: 60000
-              description: 接続タイムアウト秒数
+              description: 接続タイムアウト秒数（ms）
             writeTimeout:
               type: integer
               minimum: 1
               maximum: 2147483646
               default: 60000
-              description: 書き込みタイムアウト秒数
+              description: 書き込みタイムアウト秒数（ms）
             readTimeout:
               minimum: 1
               maximum: 2147483646
               type: integer
               default: 60000
-              description: 読み込みタイムアウト秒数
+              description: 読み込みタイムアウト秒数（ms）
             authentication:
               type: string
               enum:
@@ -1918,9 +1918,10 @@ components:
               description: Entityを識別するためのID
               example: b69f7bfe-1d8f-48bb-8b85-b47359366e48
             name:
-              $ref: "#/components/schemas/Name"
               description: Service名<br>Service名は半角英数字およびアンダースコアのみを許可
               example: "serviceName"
+              allOf:
+                - $ref: "#/components/schemas/Name"
     CorsConfig:
       description: CORS設定
       type: object
@@ -2077,11 +2078,13 @@ components:
               readOnly: true
               example: 04c6abbd-0c12-42e5-8d90-7eea021028d9
             name:
-              $ref: "#/components/schemas/Name"
               example: "routeName"
+              allOf:
+                - $ref: "#/components/schemas/Name"
             tags:
-              $ref: "#/components/schemas/Tags"
               description: Routeを検索するためのタグ
+              allOf:
+                - $ref: "#/components/schemas/Tags"
             protocols:
               type: string
               enum:
@@ -2184,9 +2187,10 @@ components:
           format: uuid
           example: 1183b70d-70af-4e49-8af5-2a629b5c1b30
         name:
-          $ref: "#/components/schemas/Name"
           description: Group名 <br> Group名はUnicode文字、数字、ハイフン、アンダースコア、ピリオド、チルダのみ許可
           example: group1
+          allOf:
+            - $ref: "#/components/schemas/Name"
         enabled:
           type: boolean
           description: 対象の Group が許可されているかどうか
@@ -2265,8 +2269,9 @@ components:
         - $ref: "#/components/schemas/Model"
         - properties:
             name:
-              $ref: "#/components/schemas/Name"
               example: user
+              allOf:
+                - $ref: "#/components/schemas/Name"
             customID:
               type: string
               description: カスタムID
@@ -2278,8 +2283,9 @@ components:
               items:
                 $ref: "#/components/schemas/Group"
             tags:
-              $ref: "#/components/schemas/Tags"
               description: Userを検索するためのタグ
+              allOf:
+                - $ref: "#/components/schemas/Tags"
           required:
             - name
     UserDetail:
@@ -2295,11 +2301,13 @@ components:
         - $ref: "#/components/schemas/Model"
         - properties:
             name:
-              $ref: "#/components/schemas/Name"
               example: group1
+              allOf:
+                - $ref: "#/components/schemas/Name"
             tags:
-              $ref: "#/components/schemas/Tags"
               description: Groupを検索するためのタグ
+              allOf:
+                - $ref: "#/components/schemas/Tags"
       required:
         - name
     Domain:
@@ -2338,9 +2346,10 @@ components:
         - $ref: "#/components/schemas/Model"
         - properties:
             name:
-              $ref: "#/components/schemas/Name"
               description: 証明書の識別名<br>証明書名はUnicode文字、数字、ハイフン、アンダースコア、ピリオドのみ許可
               example: certificateName
+              allOf:
+                - $ref: "#/components/schemas/Name"
             rsa:
               type: object
               description: RSA証明書情報
@@ -2464,6 +2473,10 @@ components:
         - $ref: "#/components/schemas/CertificateAutoIssueLimit"
         - type: object
           properties:
+            txtRecord:
+              type: string
+              description: DNS TXTレコード検証用の値
+              example: "sakura_apigw_1234567890123456789012abcdefghij"
             certificates:
               type: array
               items:
@@ -2504,6 +2517,10 @@ components:
     DomainDTO:
       type: object
       properties:
+        txtRecord:
+          type: string
+          description: DNS TXTレコード検証用の値
+          example: "sakura_apigw_1234567890123456789012abcdefghij"
         domains:
           type: array
           items:
@@ -2536,8 +2553,9 @@ components:
                 - id
             - properties:
                 name:
-                  $ref: "#/components/schemas/Name"
                   example: groupName
+                  allOf:
+                    - $ref: "#/components/schemas/Name"
               required:
                 - name
     UserGroupDetail:
@@ -2549,9 +2567,10 @@ components:
           example: 1183b70d-70af-4e49-8af5-2a629b5c1b34
           description: GroupのID
         name:
-          $ref: "#/components/schemas/Name"
-          example: groupname
           description: Group名
+          example: groupname
+          allOf:
+            - $ref: "#/components/schemas/Name"
         isAssigned:
           type: boolean
           example: false
@@ -2675,22 +2694,26 @@ components:
             type: object
             properties:
               from:
-                $ref: "#/components/schemas/QueryParamKey"
                 description: リネームするクエリパラメータのキー
+                allOf:
+                  - $ref: "#/components/schemas/QueryParamKey"
               to:
-                $ref: "#/components/schemas/QueryParamKey"
                 description: リネーム後のクエリパラメータのキー
+                allOf:
+                  - $ref: "#/components/schemas/QueryParamKey"
         body:
           type: array
           items:
             type: object
             properties:
               from:
-                $ref: "#/components/schemas/JSONKey"
                 description: リネームするボディのキー
+                allOf:
+                  - $ref: "#/components/schemas/JSONKey"
               to:
-                $ref: "#/components/schemas/JSONKey"
                 description: リネーム後のボディのキー
+                allOf:
+                  - $ref: "#/components/schemas/JSONKey"
     RequestModificationDetail:
       type: object
       properties:
@@ -2700,30 +2723,35 @@ components:
             type: object
             properties:
               key:
-                $ref: "#/components/schemas/RequestHeaderKey"
                 description: 追加するヘッダのキー
+                allOf:
+                  - $ref: "#/components/schemas/RequestHeaderKey"
               value:
-                $ref: "#/components/schemas/RequestHeaderValue"
                 description: 追加するヘッダの値
+                allOf:
+                  - $ref: "#/components/schemas/RequestHeaderValue"
         queryParams:
           type: array
           items:
             type: object
             properties:
               key:
-                $ref: "#/components/schemas/QueryParamKey"
                 description: 追加するクエリパラメータのキー
+                allOf:
+                  - $ref: "#/components/schemas/QueryParamKey"
               value:
-                $ref: "#/components/schemas/QueryParamValue"
                 description: 追加するクエリパラメータの値
+                allOf:
+                  - $ref: "#/components/schemas/QueryParamValue"
         body:
           type: array
           items:
             type: object
             properties:
               key:
-                $ref: "#/components/schemas/JSONKey"
                 description: 追加するボディのキー
+                allOf:
+                  - $ref: "#/components/schemas/JSONKey"
               value:
                 type: string
                 description: 追加するボディの値
@@ -2790,17 +2818,6 @@ components:
                 $ref: "#/components/schemas/ResponseHeaderKey"
               to:
                 $ref: "#/components/schemas/ResponseHeaderKey"
-        json:
-          type: array
-          items:
-            type: object
-            properties:
-              from:
-                $ref: "#/components/schemas/JSONKey"
-                description: リネームするJSONのキー
-              to:
-                $ref: "#/components/schemas/JSONKey"
-                description: リネーム後のJSONのキー
     ResponseReplaceDetail:
       type: object
       properties:
@@ -2817,19 +2834,22 @@ components:
             type: object
             properties:
               key:
-                $ref: "#/components/schemas/ResponseHeaderKey"
                 description: 置換するヘッダーのキー
+                allOf:
+                  - $ref: "#/components/schemas/ResponseHeaderKey"
               value:
-                $ref: "#/components/schemas/RequestHeaderValue"
                 description: 置換後のヘッダーの値
+                allOf:
+                  - $ref: "#/components/schemas/RequestHeaderValue"
         json:
           type: array
           items:
             type: object
             properties:
               key:
-                $ref: "#/components/schemas/JSONKey"
                 description: 置換するJSONのキー
+                allOf:
+                  - $ref: "#/components/schemas/JSONKey"
               value:
                 type: string
                 description: 置換後のJSONの値
@@ -2852,19 +2872,22 @@ components:
             type: object
             properties:
               key:
-                $ref: "#/components/schemas/ResponseHeaderKey"
                 description: 追加するヘッダーのキー
+                allOf:
+                  - $ref: "#/components/schemas/ResponseHeaderKey"
               value:
-                $ref: "#/components/schemas/RequestHeaderValue"
                 description: 追加するヘッダーの値
+                allOf:
+                  - $ref: "#/components/schemas/RequestHeaderValue"
         json:
           type: array
           items:
             type: object
             properties:
               key:
-                $ref: "#/components/schemas/JSONKey"
                 description: 追加するJSONのキー
+                allOf:
+                  - $ref: "#/components/schemas/JSONKey"
               value:
                 type: string
                 description: 追加するJSONの値
@@ -2964,9 +2987,10 @@ components:
         - $ref: "#/components/schemas/Model"
         - properties:
             name:
-              $ref: "#/components/schemas/Name"
-              example: 契約1
               description: ユーザ識別用契約名
+              example: 契約1
+              allOf:
+                - $ref: "#/components/schemas/Name"
             resourceId:
               type: integer
               format: int64
@@ -2978,8 +3002,9 @@ components:
               example: 15000
             service:
               type: object
-              $ref: "#/components/schemas/SubscriptionService"
               description: 契約に紐づくServiceの情報
+              allOf:
+                - $ref: "#/components/schemas/SubscriptionService"
     SubscriptionPlanResponse:
       description: 料金プラン
       type: object
@@ -3037,9 +3062,10 @@ components:
         - $ref: "#/components/schemas/Model"
         - properties:
             name:
-              $ref: "#/components/schemas/Name"
-              example: 契約1
               description: ユーザ識別用契約名
+              example: 契約1
+              allOf:
+                - $ref: "#/components/schemas/Name"
             planId:
               type: string
               format: uuid
@@ -3056,8 +3082,9 @@ components:
               example: 15000
             service:
               type: object
-              $ref: "#/components/schemas/SubscriptionService"
               description: 契約に紐づくServiceの情報
+              allOf:
+                - $ref: "#/components/schemas/SubscriptionService"
     SubscriptionService:
       type: object
       properties:

@@ -47,10 +47,10 @@ func TestStateSurvivesRestart(t *testing.T) {
 			certPEM, keyPEM := testCertPEM(t)
 			cert, err := apigwsdk.NewCertificateOp(client).Create(ctx, &v1.Certificate{
 				Name: v1.NewOptName("state_cert"),
-				Rsa: v1.NewOptCertificateDetails(v1.CertificateDetails{
+				Rsa: v1.NewOptCertificateRsa(v1.NewCertificateDetailsCertificateRsa(v1.CertificateDetails{
 					Cert: v1.NewOptString(certPEM),
 					Key:  v1.NewOptString(keyPEM),
-				}),
+				})),
 			})
 			if err != nil {
 				t.Fatalf("create certificate: %v", err)
@@ -63,22 +63,22 @@ func TestStateSurvivesRestart(t *testing.T) {
 			}
 
 			group, err := apigwsdk.NewGroupOp(client).Create(ctx, &v1.Group{
-				Name: v1.NewOptName("state_group"),
+				Name: "state_group",
 				Tags: []string{"g"},
 			})
 			if err != nil {
 				t.Fatalf("create group: %v", err)
 			}
 			userID = createAuthUser(t, client, "state_member", v1.UserAuthentication{
-				BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: "open sesame"}),
-				Jwt:       v1.NewOptJwt(v1.Jwt{Key: "issuer-key", Secret: "jwt-secret", Algorithm: v1.JwtAlgorithmHS256}),
-				HmacAuth:  v1.NewOptHmacAuth(v1.HmacAuth{UserName: "alice-hmac", Secret: "hmac-secret"}),
+				BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "alice", Password: v1.NewOptString("open sesame")}),
+				Jwt:       v1.NewOptJwt(v1.Jwt{Key: "issuer-key", Secret: v1.NewOptString("jwt-secret"), Algorithm: v1.JwtAlgorithmHS256}),
+				HmacAuth:  v1.NewOptHmacAuth(v1.HmacAuth{UserName: "alice-hmac", Secret: v1.NewOptString("hmac-secret")}),
 			})
 			if err := apigwsdk.NewUserExtraOp(client, userID).UpdateGroup(ctx, "state_group", true); err != nil {
 				t.Fatalf("assign group: %v", err)
 			}
 			createAuthUser(t, client, "state_outsider", v1.UserAuthentication{
-				BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "bob", Password: "pw"}),
+				BasicAuth: v1.NewOptBasicAuth(v1.BasicAuth{UserName: "bob", Password: v1.NewOptString("pw")}),
 			})
 
 			svc := createUpstreamService(t, client, "state_service", upstream.URL, func(req *v1.ServiceDetailRequest) {
@@ -235,15 +235,15 @@ func TestStateSurvivesRestart(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read user: %v", err)
 			}
-			if len(user.Groups) != 1 || string(user.Groups[0].Name.Value) != "state_group" {
+			if len(user.Groups) != 1 || string(user.Groups[0].Name) != "state_group" {
 				t.Errorf("restored user groups = %+v", user.Groups)
 			}
 			creds, err := apigwsdk.NewUserExtraOp(client, userID).ReadAuth(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if creds.BasicAuth.Value.Password != "open sesame" || creds.Jwt.Value.Secret != "jwt-secret" ||
-				creds.HmacAuth.Value.Secret != "hmac-secret" {
+			if creds.BasicAuth.Value.Password.Value != "open sesame" || creds.Jwt.Value.Secret.Value != "jwt-secret" ||
+				creds.HmacAuth.Value.Secret.Value != "hmac-secret" {
 				t.Errorf("restored credentials = %+v", creds)
 			}
 
@@ -258,7 +258,7 @@ func TestStateSurvivesRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(certs) != 1 || certs[0].Rsa.Value.ExpiredAt.Value.IsZero() {
+			if len(certs) != 1 || certs[0].Rsa.Value.CertificateDetails.ExpiredAt.Value.IsZero() {
 				t.Errorf("restored certificates = %+v", certs)
 			}
 			domains, err := apigwsdk.NewDomainOp(client).List(ctx)
@@ -270,11 +270,11 @@ func TestStateSurvivesRestart(t *testing.T) {
 				t.Errorf("restored domains = %+v", domains)
 			}
 
-			res, err := client.GetOidcById(ctx, v1.GetOidcByIdParams{OidcId: oidcID})
+			res, err := client.ReadOidc(ctx, v1.ReadOidcParams{OidcId: oidcID})
 			if err != nil {
 				t.Fatal(err)
 			}
-			detail, ok := res.(*v1.GetOidcByIdOK)
+			detail, ok := res.(*v1.ReadOidcOK)
 			if !ok {
 				t.Fatalf("get oidc response = %T", res)
 			}

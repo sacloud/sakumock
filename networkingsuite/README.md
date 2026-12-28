@@ -3,8 +3,10 @@
 A Networking Suite (ネットワークスイート) compatible mock server for local
 development and testing. It implements the subnet group, subnet, interface
 connection and address APIs with in-memory storage, including the address
-management rules the service publishes. No network exists behind it: nothing
-is routed, and no DHCP or DNS forwarder runs.
+management rules the service publishes, and the Networking Suite's service
+endpoint gateway (SEG) API: gateways, service routes and subnet associations.
+No network exists behind it: nothing is routed, no DHCP or DNS forwarder runs,
+and a gateway forwards no traffic.
 
 ## Install
 
@@ -26,9 +28,9 @@ sakumock-networkingsuite
 |------|-----|---------|-------------|
 | `--addr` | `NETWORKING_SUITE_LOCALSERVER_ADDR` | `127.0.0.1:18096` | Listen address |
 | `--latency` | `NETWORKING_SUITE_LATENCY` | `0` | Artificial latency added to every API response (e.g. `500ms`, `2s`) |
-| `--rate-limit` | `NETWORKING_SUITE_RATE_LIMIT` | `0` | HTTP rate limit shared across all API endpoints (events per `--rate-limit-window`, `0` disables). Excess requests get `429 Too Many Requests` with a `Retry-After` header |
+| `--rate-limit` | `NETWORKING_SUITE_RATE_LIMIT` | `0` | HTTP rate limit (events per `--rate-limit-window`, `0` disables), counted separately for the Networking Suite API and the SEG API. Excess requests get `429 Too Many Requests` with a `Retry-After` header |
 | `--rate-limit-window` | `NETWORKING_SUITE_RATE_LIMIT_WINDOW` | `1s` | Window for `--rate-limit` (e.g. `1s`, `1m`) |
-| `--state-dir` | `NETWORKING_SUITE_STATE_DIR` | (none) | Directory to persist the subnet groups, subnets, interface connections and addresses in (`networking-suite.json`), so they survive a restart (see [Persistent State](../README.md#persistent-state)). Everything the mock holds is saved; the file contains no secrets |
+| `--state-dir` | `NETWORKING_SUITE_STATE_DIR` | (none) | Directory to persist the subnet groups, subnets, interface connections, addresses, gateways, service routes and subnet associations in (`networking-suite.json`), so they survive a restart (see [Persistent State](../README.md#persistent-state)). Everything the mock holds is saved; the file contains no secrets |
 | `--fault` | `NETWORKING_SUITE_FAULT` | (none) | Inject faults: `CODE:RATE[:PHASE]`, repeatable (see [Fault Injection](../README.md#fault-injection)) |
 | `--debug` | `NETWORKING_SUITE_DEBUG` | `false` | Enable debug mode |
 | `--tls-cert` | `NETWORKING_SUITE_TLS_CERT` | (none) | TLS certificate file; with `--tls-key`, the server serves HTTPS instead of plain HTTP |
@@ -46,7 +48,13 @@ export SAKURA_ACCESS_TOKEN_SECRET=dummy
 
 The real endpoint carries the zone in its URL (`.../cloud/zone/is1c/api/cloud/1.1/`); with the override set the client sends no zone at all, so the mock takes regions and zones from the request bodies (`Region.Code`, `Zone.Code`) and serves every zone from one endpoint.
 
-The Terraform provider (`sakura_networking_suite_subnet_group`, `sakura_networking_suite_subnet`, `sakura_networking_suite_interface_connection`, `sakura_networking_suite_address`) uses the same client and override.
+The service endpoint gateway API is a separate API with a client of its own, `api/networking-suite-seg`, which reads `SAKURA_ENDPOINTS_NETWORKING_SUITE_SEG`. The mock serves both APIs on the same address, since a gateway refers to the subnet groups, subnets and addresses of the other:
+
+```bash
+export SAKURA_ENDPOINTS_NETWORKING_SUITE_SEG=http://localhost:18096
+```
+
+The Terraform provider (`sakura_networking_suite_subnet_group`, `sakura_networking_suite_subnet`, `sakura_networking_suite_interface_connection`, `sakura_networking_suite_address`, and `sakura_networking_suite_seg_gateway`, `sakura_networking_suite_seg_service_route`, `sakura_networking_suite_seg_subnet_association` with the `sakura_networking_suite_seg_service_access_profile` data source) uses the same clients and overrides. `sakura_networking_suite_seg_subnet_association` sends the provider's default zone unless its `zone` is set to the subnet's.
 
 ## Library usage
 
@@ -87,12 +95,32 @@ fmt.Println(srv.TestURL()) // http://127.0.0.1:<random-port>
 | GET | `/networking-suite/addresses/{addressid}` | Get an address |
 | DELETE | `/networking-suite/addresses/{addressid}` | Delete a service endpoint gateway address |
 
+Service endpoint gateway API (`SAKURA_ENDPOINTS_NETWORKING_SUITE_SEG`):
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/service-endpoint-gateway/gateways` | Create a service endpoint gateway in a subnet group |
+| GET | `/service-endpoint-gateway/gateways` | List gateways |
+| GET | `/service-endpoint-gateway/gateways/{gateway_id}` | Get a gateway |
+| PUT | `/service-endpoint-gateway/gateways/{gateway_id}` | Update a gateway's name and description |
+| DELETE | `/service-endpoint-gateway/gateways/{gateway_id}` | Delete a gateway |
+| GET | `/service-endpoint-gateway/service-access-profiles` | List the services a gateway can route to |
+| POST | `/service-endpoint-gateway/service-routes` | Create a service route on a gateway |
+| GET | `/service-endpoint-gateway/service-routes` | List service routes (`?gateway_srn=`) |
+| GET | `/service-endpoint-gateway/service-routes/{service_route_id}` | Get a service route |
+| PUT | `/service-endpoint-gateway/service-routes/{service_route_id}` | Update a service route's rule |
+| DELETE | `/service-endpoint-gateway/service-routes/{service_route_id}` | Delete a service route |
+| POST | `/service-endpoint-gateway/subnet-associations` | Associate a gateway with a subnet |
+| GET | `/service-endpoint-gateway/subnet-associations` | List subnet associations (`?gateway_srn=`) |
+| GET | `/service-endpoint-gateway/subnet-associations/{subnet_association_id}` | Get a subnet association |
+| DELETE | `/service-endpoint-gateway/subnet-associations/{subnet_association_id}` | Delete a subnet association |
+
 Resources are named by their SRN, `srnv1:sakura-<zone or region>:<resource type>:<id>`
 (e.g. `srnv1:sakura-is1c:sakura.networking-suite.subnet:912345678901`); the
 `{...id}` path parameters take the last field. A reference to another resource
 must be its full SRN: a malformed one, or one of another resource type,
 answers `400`, and one naming no existing resource (a wrong location
-included) answers `404`.
+included) answers `404`. (The SEG API differs; see below.)
 
 The address rules are those of the
 [manual](https://manual.sakura.ad.jp/cloud/network/networking-suite/about.html):
@@ -143,6 +171,56 @@ Where the mock differs from the real service, by its own choice:
 
 Request bodies are validated against the spec (required fields, the
 `AddressType` and `IPVersion` enums).
+
+### Service endpoint gateway (SEG)
+
+The limits are those of the
+[manual](https://manual.sakura.ad.jp/cloud/network/nws-seg/spec.html) and the
+API spec:
+
+- **Gateways** are region-scoped and belong to a subnet group of the same
+  region; a subnet group has at most 3 (`409`, `Gateway limit exceeded`). A
+  gateway that still has a service route or a subnet association cannot be
+  deleted (`409`, `Resource in use`).
+- **Service access profiles** are the services a gateway can route to. The
+  real service registers one for every Database Suite instance of the
+  account; the mock lists one fixed profile, the example of the API spec
+  (`db-suite-987654321098-ssjpuqju`, region `is1`, TCP 3306 and 13306). It is
+  not connected to the Database Suite MySQL mock.
+- **Service routes** route a gateway to a service access profile of the same
+  region and gateway class. A gateway has at most 1 (`409`, `Service route
+  limit exceeded`).
+- **Subnet associations** create the gateway's endpoint in a subnet of its
+  subnet group, at a `SERVICE_ENDPOINT_GATEWAY_ADDRESS` of that subnet;
+  `zone` must be the subnet's. A gateway has at most 4, at most 2 per zone
+  (`409`, `Subnet association limit exceeded`), and a subnet at most 1 (`409`,
+  `Subnet association subnet limit exceeded`). `active_service_routes` lists
+  the gateway's service routes.
+- **The Networking Suite API protects what a gateway uses**: a subnet group
+  with a gateway, a subnet with a subnet association, and the address of a
+  subnet association cannot be deleted (`409`).
+- **Lists** are paged by `limit` (1 to 100) and `cursor` (the previous
+  page's `next_cursor`), oldest first.
+- **Errors** are RFC 7807 problem details (`application/problem+json`) with
+  the `code` and `title` of the spec's error table; a `400` for a wrong field
+  names it in `errors`.
+
+Where the mock differs from the real service, by its own choice:
+
+- **Creation and deletion complete within the request.** A gateway and a
+  subnet association are `..._STATUS_CREATED` at once, and a deleted one is
+  gone at once; the `CREATING`, `DELETING` and `FAILED` statuses never appear.
+- **A reference to a missing resource answers `400`, not `404`**: the spec
+  declares no `404` for the operations that take references in their body.
+  The `gateway_srn` list filter naming no gateway matches nothing.
+- **Zones are not checked** against the ones the service is offered in
+  (Ishikari zone 1 only, for now) or against a profile's
+  `available_zone_codes`.
+- **`PUT` on a gateway replaces the description**: omitting it clears it.
+- **The page size without `limit` is 100**; the spec leaves the default open.
+- **Statuses the spec's error table does not list** (`429` from
+  `--rate-limit`, `501`, an injected fault) follow its pattern: code
+  `NWSSEG-<status>-0001` and the status text as the title.
 
 ## Mock-only endpoints
 

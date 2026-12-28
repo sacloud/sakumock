@@ -11,10 +11,13 @@ type storeSnapshot struct {
 	Subnets              map[string]*Subnet              `json:"subnets"`
 	InterfaceConnections map[string]*InterfaceConnection `json:"interface_connections"`
 	Addresses            map[string]*Address             `json:"addresses"`
+	Gateways             map[string]*Gateway             `json:"gateways"`
+	ServiceRoutes        map[string]*ServiceRoute        `json:"service_routes"`
+	SubnetAssociations   map[string]*SubnetAssociation   `json:"subnet_associations"`
 }
 
-// Snapshot returns every subnet group, subnet, interface connection and
-// address as JSON, for core.StateFile.
+// Snapshot returns every subnet group, subnet, interface connection, address,
+// gateway, service route and subnet association as JSON, for core.StateFile.
 func (s *MemoryStore) Snapshot() ([]byte, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -23,6 +26,9 @@ func (s *MemoryStore) Snapshot() ([]byte, error) {
 		Subnets:              s.subnets,
 		InterfaceConnections: s.connections,
 		Addresses:            s.addresses,
+		Gateways:             s.gateways,
+		ServiceRoutes:        s.routes,
+		SubnetAssociations:   s.associations,
 	}, "", "  ")
 }
 
@@ -46,6 +52,15 @@ func (s *MemoryStore) Restore(data []byte) error {
 	}
 	if snap.Addresses == nil {
 		snap.Addresses = make(map[string]*Address)
+	}
+	if snap.Gateways == nil {
+		snap.Gateways = make(map[string]*Gateway)
+	}
+	if snap.ServiceRoutes == nil {
+		snap.ServiceRoutes = make(map[string]*ServiceRoute)
+	}
+	if snap.SubnetAssociations == nil {
+		snap.SubnetAssociations = make(map[string]*SubnetAssociation)
 	}
 
 	for id, g := range snap.SubnetGroups {
@@ -95,9 +110,55 @@ func (s *MemoryStore) Restore(data []byte) error {
 			return fmt.Errorf("interface connection %q: address %q is not in the snapshot", id, c.AddressID)
 		}
 	}
+	for id, g := range snap.Gateways {
+		if g == nil || g.ID != id {
+			return fmt.Errorf("gateway %q: record is missing or has a different id", id)
+		}
+		if group, ok := snap.SubnetGroups[g.SubnetGroupID]; !ok || group.Region != g.Region {
+			return fmt.Errorf("gateway %q: subnet group %q is not in the snapshot", id, g.SubnetGroupID)
+		}
+	}
+	for id, r := range snap.ServiceRoutes {
+		if r == nil || r.ID != id {
+			return fmt.Errorf("service route %q: record is missing or has a different id", id)
+		}
+		g, ok := snap.Gateways[r.GatewayID]
+		if !ok || g.Region != r.Region {
+			return fmt.Errorf("service route %q: gateway %q is not in the snapshot", id, r.GatewayID)
+		}
+		if err := checkProfile(g, r.ProfileSRN); err != nil {
+			return fmt.Errorf("service route %q: %w", id, err)
+		}
+	}
+	for id, a := range snap.SubnetAssociations {
+		if a == nil || a.ID != id {
+			return fmt.Errorf("subnet association %q: record is missing or has a different id", id)
+		}
+		if g, ok := snap.Gateways[a.GatewayID]; !ok || g.Region != a.Region {
+			return fmt.Errorf("subnet association %q: gateway %q is not in the snapshot", id, a.GatewayID)
+		}
+		if sn, ok := snap.Subnets[a.SubnetID]; !ok || sn.Zone != a.Zone {
+			return fmt.Errorf("subnet association %q: subnet %q is not in the snapshot", id, a.SubnetID)
+		}
+		if addr, ok := snap.Addresses[a.AddressID]; !ok || addr.SubnetID != a.SubnetID {
+			return fmt.Errorf("subnet association %q: address %q is not in the snapshot", id, a.AddressID)
+		}
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.gateways = snap.Gateways
+	s.routes = snap.ServiceRoutes
+	s.associations = snap.SubnetAssociations
+	for id := range s.gateways {
+		s.ids.Observe(id)
+	}
+	for id := range s.routes {
+		s.ids.Observe(id)
+	}
+	for id := range s.associations {
+		s.ids.Observe(id)
+	}
 	s.groups = snap.SubnetGroups
 	s.subnets = snap.Subnets
 	s.connections = snap.InterfaceConnections

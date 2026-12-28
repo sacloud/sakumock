@@ -1,0 +1,2358 @@
+openapi: 3.1.0
+info:
+  title: ネットワークスイート版 サービスエンドポイントゲートウェイ (CR) API
+  version: 0.1.0
+  contact:
+    name: SAKURA internet Inc.
+    url: https://www.sakura.ad.jp/
+  license:
+    name: Copyright(C) SAKURA internet Inc. all rights reserved.
+  description: |-
+    ネットワークスイート版 サービスエンドポイントゲートウェイ APIは、さくらのクラウド上で提供されるネットワークスイートの一部であり、サービスエンドポイントゲートウェイ (SEG) の管理を行うためのAPIです。
+
+    <div class="warning">
+      <p><b>スイッチ版サービスエンドポイントゲートウェイとは異なります</b></p>
+      <p>本APIは、<a href="https://manual.sakura.ad.jp/cloud/network/switch/seg.html">スイッチ版サービスエンドポイントゲートウェイ</a>の管理を行うAPIではありません。スイッチ版サービスエンドポイントゲートウェイの管理を行うAPIの仕様は<a href="https://manual.sakura.ad.jp/api/cloud/portal/?api=seg-api">https://manual.sakura.ad.jp/api/cloud/portal/?api=seg-api</a>をご参照ください。</p>
+    </div>
+
+    ## API利用の流れ
+    ネットワークスイート版 サービスエンドポイントゲートウェイは、以下の流れでAPIを呼び出すことで利用できます。
+
+    1. ゲートウェイを作成する
+    2. サービスルートを作成し、ゲートウェイとサービスアクセスプロファイルを関連付ける
+    3. サブネットアソシエーションを作成し、ゲートウェイとサブネットを関連付ける
+
+    ### 1. ゲートウェイを作成する
+    ゲートウェイは、SEGの設定を管理する基本単位です。ゲートウェイはサブネットグループ単位で作成します。仕様で許容される範囲内で、1個のサブネットグループに1個以上のゲートウェイを作成できます。
+
+    ### 2. サービスルートを作成し、ゲートウェイとサービスアクセスプロファイルを関連付ける
+    サービスルートは、ゲートウェイがどのサービスへの接続を許可するかを定義する設定です。サービスルートを作成する際に、ゲートウェイとサービスアクセスプロファイルを関連付けることで、ゲートウェイが特定のサービスへの接続を許可するようになります。
+
+    ### 3. サブネットアソシエーションを作成し、ゲートウェイとサブネットを関連付ける
+    サブネットアソシエーションは、ゲートウェイがサーバーからの通信を受け付けるエンドポイントをどのサブネット上に作成するかを定義する設定です。サブネットアソシエーションを作成する際に、ゲートウェイとサブネットを関連付けることで、ゲートウェイが特定のサブネット上にエンドポイントを作成し、サーバーからの通信を受け付けるようになります。
+
+    ## 認証と認可
+    本APIの利用にあたっては、サービスプリンシパルキーによる認証が必要です。サービスプリンシパルキーを用いた認証の詳細は、[サービスプリンシパルキーの利用方法](https://manual.sakura.ad.jp/cloud/controlpanel/service-principal.html#service-principal-key)をご参照ください。
+
+    また、使用するサービスプリンシパルは、サービスエンドポイントゲートウェイ関連リソースの閲覧・操作に必要な権限を持っている必要があります。必要な権限の詳細は、[マニュアル](https://manual.sakura.ad.jp/cloud/network/nws-seg/spec.html)をご参照ください。
+
+    ## エラーレスポンス
+    本 API は [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) に基づく Problem Details 形式でエラーを返します。
+
+    | code | HTTP | title | 説明 |
+    |---|---:|---|---|
+    | `NWSSEG-400-0001` | 400 | Invalid request | リクエストの内容が不正です。必須項目の不足、指定値の形式不正、値の組み合わせが許可されていない場合などに返されます。 |
+    | `NWSSEG-401-0001` | 401 | Authentication failed | リクエストの認証に失敗しました。認証情報が指定されていない場合、または指定された認証情報が無効な場合に返されます。 |
+    | `NWSSEG-403-0001` | 403 | Permission denied | リクエストされた操作を実行する権限がありません。 |
+    | `NWSSEG-404-0001` | 404 | Resource not found | 指定されたリソースが見つかりません。 |
+    | `NWSSEG-409-0001` | 409 | Resource already exists | 同じ識別子のリソースが、異なる設定で既に存在します。 |
+    | `NWSSEG-409-0002` | 409 | Invalid resource state | 対象のリソースは現在の状態では、リクエストされた操作を実行できません。 |
+    | `NWSSEG-409-0002` | 409 | Gateway limit exceeded | サブネットグループあたりのゲートウェイ数が上限に達しています。 |
+    | `NWSSEG-409-0002` | 409 | Service route limit exceeded | ゲートウェイに作成できるサービスルート数が上限に達しています。 |
+    | `NWSSEG-409-0002` | 409 | Subnet association limit exceeded | ゲートウェイあたりのサブネットアソシエーション数が上限に達しています。 |
+    | `NWSSEG-409-0002` | 409 | Subnet association subnet limit exceeded | 同一サブネットに対するサブネットアソシエーション数が上限に達しています。 |
+    | `NWSSEG-409-0003` | 409 | Resource in use | 対象のリソースが他のリソースから使用されているため、リクエストされた操作を実行できません。 |
+    | `NWSSEG-499-0001` | 499 | Request canceled | クライアントがリクエストを中断したため、処理が完了しませんでした。 |
+    | `NWSSEG-500-0001` | 500 | Internal server error | サーバー内部で予期しないエラーが発生しました。 |
+    | `NWSSEG-503-0001` | 503 | Service unavailable | サービスが一時的に利用できません。 |
+    | `NWSSEG-504-0001` | 504 | Gateway timeout | リクエストが時間内に完了しませんでした。 |
+servers:
+  - url: https://secure.sakura.ad.jp/cloud/zone/is1a/api/networking-suite/1.0/
+    description: さくらのクラウド 石狩第1ゾーン APIエンドポイント
+    variables: {}
+security:
+  - BearerAuth: []
+tags:
+  - name: ゲートウェイ操作
+    description: ゲートウェイの作成、取得、更新、削除を行います。
+  - name: サービスアクセスプロファイル操作
+    description: サービスアクセスプロファイルの取得を行います。
+  - name: サービスルート操作
+    description: サービスルートの作成、取得、更新、削除を行います。
+  - name: サブネットアソシエーション操作
+    description: サブネットアソシエーションの作成、取得、削除を行います。
+paths:
+  /service-endpoint-gateway/gateways:
+    post:
+      operationId: createGateway
+      summary: ゲートウェイの作成
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateGatewayResponse'
+              examples:
+                ゲートウェイの作成:
+                  summary: ゲートウェイの作成
+                  value:
+                    gateway:
+                      name: ゲートウェイ名
+                      description: ゲートウェイの説明
+                      region:
+                        code: is1
+                      subnet_group:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.subnet-group:2345678901
+                      gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      status: GATEWAY_STATUS_CREATED
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '409':
+          description: リソースが競合している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - ゲートウェイ操作
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGateway'
+            examples:
+              ゲートウェイの作成:
+                summary: ゲートウェイの作成
+                value:
+                  name: ゲートウェイ名
+                  description: ゲートウェイの説明
+                  region:
+                    code: is1
+                  subnet_group:
+                    srn: srnv1:sakura-is1:sakura.networking-suite.subnet-group:2345678901
+                  gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+    get:
+      operationId: listGateways
+      summary: ゲートウェイ一覧の取得
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: 前レスポンスの `next_cursor`。指定時はこのカーソル以降のページを取得します。
+          schema:
+            type: string
+          explode: false
+          examples:
+            ゲートウェイ一覧の取得（次ページ）:
+              summary: ゲートウェイ一覧の取得（次ページ）
+              value: eyJpZCI6IjEyMzQ1Njc4OTAifQ
+        - name: limit
+          in: query
+          required: false
+          description: 1ページあたりの取得件数。1〜100を指定でき、未指定時はサーバー既定値を使用します。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+          explode: false
+          examples:
+            ゲートウェイ一覧の取得（次ページ）:
+              summary: ゲートウェイ一覧の取得（次ページ）
+              value: 20
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListGatewaysResponse'
+              examples:
+                ゲートウェイ一覧の取得（次ページ）:
+                  summary: ゲートウェイ一覧の取得（次ページ）
+                  value:
+                    items:
+                      - name: ゲートウェイ名
+                        description: ゲートウェイの説明
+                        region:
+                          code: is1
+                        subnet_group:
+                          srn: srnv1:sakura-is1:sakura.networking-suite.subnet-group:2345678901
+                        gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                        status: GATEWAY_STATUS_CREATED
+                    next_cursor: eyJpZCI6IjEyMzQ1Njc4OTAifQ
+                ゲートウェイ一覧の取得（先頭ページ）:
+                  summary: ゲートウェイ一覧の取得（先頭ページ）
+                  value:
+                    items:
+                      - name: ゲートウェイ名
+                        description: ゲートウェイの説明
+                        region:
+                          code: is1
+                        subnet_group:
+                          srn: srnv1:sakura-is1:sakura.networking-suite.subnet-group:2345678901
+                        gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                        status: GATEWAY_STATUS_CREATED
+                    next_cursor: eyJpZCI6IjEyMzQ1Njc4OTAifQ
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - ゲートウェイ操作
+  /service-endpoint-gateway/gateways/{gateway_id}:
+    get:
+      operationId: readGateway
+      summary: ゲートウェイ詳細の取得
+      parameters:
+        - name: gateway_id
+          in: path
+          required: true
+          description: ゲートウェイのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            ゲートウェイ詳細の取得:
+              summary: ゲートウェイ詳細の取得
+              value: '1234567890'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetGatewayResponse'
+              examples:
+                ゲートウェイ詳細の取得:
+                  summary: ゲートウェイ詳細の取得
+                  value:
+                    gateway:
+                      name: ゲートウェイ名
+                      description: ゲートウェイの説明
+                      region:
+                        code: is1
+                      subnet_group:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.subnet-group:2345678901
+                      gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      status: GATEWAY_STATUS_CREATED
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - ゲートウェイ操作
+    put:
+      operationId: updateGateway
+      summary: ゲートウェイ詳細の更新
+      description: 名前 (`name`) と説明 (`description`) のみ更新可能です。
+      parameters:
+        - name: gateway_id
+          in: path
+          required: true
+          description: ゲートウェイのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            ゲートウェイ詳細の更新:
+              summary: ゲートウェイ詳細の更新
+              value: '1234567890'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateGatewayResponse'
+              examples:
+                ゲートウェイ詳細の更新:
+                  summary: ゲートウェイ詳細の更新
+                  value:
+                    gateway:
+                      name: ゲートウェイ名
+                      description: ゲートウェイの説明
+                      region:
+                        code: is1
+                      subnet_group:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.subnet-group:2345678901
+                      gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      status: GATEWAY_STATUS_CREATED
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '409':
+          description: リソースが競合している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - ゲートウェイ操作
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGateway'
+            examples:
+              ゲートウェイ詳細の更新:
+                summary: ゲートウェイ詳細の更新
+                value:
+                  name: 新しいゲートウェイ名
+                  description: 新しいゲートウェイの説明
+    delete:
+      operationId: deleteGateway
+      summary: ゲートウェイの削除
+      description: ゲートウェイを削除します。ゲートウェイに関連付けられたサービスルートやサブネットアソシエーションが存在する場合は、先にそれらを削除する必要があります。
+      parameters:
+        - name: gateway_id
+          in: path
+          required: true
+          description: ゲートウェイのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            ゲートウェイの削除:
+              summary: ゲートウェイの削除
+              value: '1234567890'
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '409':
+          description: リソースが競合している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - ゲートウェイ操作
+  /service-endpoint-gateway/service-access-profiles:
+    get:
+      operationId: listServiceAccessProfiles
+      summary: サービスアクセスプロファイル一覧の取得
+      description: |-
+        サービスアクセスプロファイルの一覧を取得します。
+
+        このAPIは、サービスアクセスプロファイルの一覧を取得するためのエンドポイントです。サービスアクセスプロファイルは、ゲートウェイから接続可能なサービス候補の設定情報を表すリソースです。
+        サービスルートを用いてゲートウェイとサービスアクセスプロファイルを関連付けることで、ゲートウェイが特定のサービスへの接続を許可するようになります。
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: 前レスポンスの `next_cursor`。指定時はこのカーソル以降のページを取得します。
+          schema:
+            type: string
+          explode: false
+          examples:
+            サービスアクセスプロファイル一覧の取得（次ページ）:
+              summary: サービスアクセスプロファイル一覧の取得（次ページ）
+              value: eyJpZCI6IjEyMzQ1Njc4OTAifQ
+        - name: limit
+          in: query
+          required: false
+          description: 1ページあたりの取得件数。1〜100を指定でき、未指定時はサーバー既定値を使用します。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+          explode: false
+          examples:
+            サービスアクセスプロファイル一覧の取得（次ページ）:
+              summary: サービスアクセスプロファイル一覧の取得（次ページ）
+              value: 20
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListServiceAccessProfilesResponse'
+              examples:
+                サービスアクセスプロファイル一覧の取得（次ページ）:
+                  summary: サービスアクセスプロファイル一覧の取得（次ページ）
+                  value:
+                    items:
+                      - srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890126
+                        name: db-suite-987654321098-ssjpuqju
+                        description: データベーススイート 987654321098
+                        region:
+                          code: is1
+                        available_zone_codes:
+                          - is1a
+                        gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+                        listeners:
+                          - hostname_template: '*'
+                            port: 3306
+                            protocol: TCP
+                          - hostname_template: '*'
+                            port: 13306
+                            protocol: TCP
+                    next_cursor: eyJpZCI6IjEyMzQ1Njc4OTAifQ
+                サービスアクセスプロファイル一覧の取得（先頭ページ）:
+                  summary: サービスアクセスプロファイル一覧の取得（先頭ページ）
+                  value:
+                    items:
+                      - srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890126
+                        name: db-suite-987654321098-ssjpuqju
+                        description: データベーススイート 987654321098
+                        region:
+                          code: is1
+                        available_zone_codes:
+                          - is1a
+                        gateway_class_name: GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+                        listeners:
+                          - hostname_template: '*'
+                            port: 3306
+                            protocol: TCP
+                          - hostname_template: '*'
+                            port: 13306
+                            protocol: TCP
+                    next_cursor: eyJpZCI6IjEyMzQ1Njc4OTAifQ
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サービスアクセスプロファイル操作
+  /service-endpoint-gateway/service-routes:
+    post:
+      operationId: createServiceRoute
+      summary: サービスルートの作成
+      description: |-
+        サービスルートを作成します。サービスルートは、ゲートウェイに関連付けられたサブネットグループから、サービスアクセスプロファイルで指定されたサービスへの通信を可能にするためのルートです。
+        ゲートウェイとサービスアクセスプロファイルのクラス (`gateway_class_name`) は同一である必要があります。
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateServiceRouteResponse'
+              examples:
+                サービスルートの作成:
+                  summary: サービスルートの作成
+                  value:
+                    service_route:
+                      name: サービスルート名
+                      gateway:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      region:
+                        code: is1
+                      rule:
+                        backend:
+                          service_access_profile:
+                            srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '409':
+          description: リソースが競合している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サービスルート操作
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateServiceRoute'
+            examples:
+              サービスルートの作成:
+                summary: サービスルートの作成
+                value:
+                  name: サービスルート名
+                  gateway:
+                    srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                  region:
+                    code: is1
+                  rule:
+                    backend:
+                      service_access_profile:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+    get:
+      operationId: listServiceRoutes
+      summary: サービスルート一覧の取得
+      parameters:
+        - name: gateway_srn
+          in: query
+          required: false
+          description: 指定したゲートウェイのSRNに関連付けられたサービスルートのみを取得します。
+          schema:
+            type: string
+          explode: false
+          examples:
+            指定したゲートウェイのサービスルート一覧を次ページから取得:
+              summary: 指定したゲートウェイのサービスルート一覧を次ページから取得
+              value: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+        - name: cursor
+          in: query
+          required: false
+          description: 前レスポンスの `next_cursor`。指定時はこのカーソル以降のページを取得します。
+          schema:
+            type: string
+          explode: false
+          examples:
+            指定したゲートウェイのサービスルート一覧を次ページから取得:
+              summary: 指定したゲートウェイのサービスルート一覧を次ページから取得
+              value: eyJpZCI6IjY3ODkwMTIzNDUifQ
+        - name: limit
+          in: query
+          required: false
+          description: 1ページあたりの取得件数。1〜100を指定でき、未指定時はサーバー既定値を使用します。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+          explode: false
+          examples:
+            指定したゲートウェイのサービスルート一覧を次ページから取得:
+              summary: 指定したゲートウェイのサービスルート一覧を次ページから取得
+              value: 20
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListServiceRoutesResponse'
+              examples:
+                指定したゲートウェイのサービスルート一覧を次ページから取得:
+                  summary: 指定したゲートウェイのサービスルート一覧を次ページから取得
+                  value:
+                    items:
+                      - name: サービスルート名
+                        gateway:
+                          srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                        region:
+                          code: is1
+                        rule:
+                          backend:
+                            service_access_profile:
+                              srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+                    next_cursor: eyJpZCI6IjY3ODkwMTIzNDUifQ
+                サービスルート一覧の取得（先頭ページ）:
+                  summary: サービスルート一覧の取得（先頭ページ）
+                  value:
+                    items:
+                      - name: サービスルート名
+                        gateway:
+                          srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                        region:
+                          code: is1
+                        rule:
+                          backend:
+                            service_access_profile:
+                              srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+                    next_cursor: eyJpZCI6IjY3ODkwMTIzNDUifQ
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サービスルート操作
+  /service-endpoint-gateway/service-routes/{service_route_id}:
+    get:
+      operationId: readServiceRoute
+      summary: サービスルート詳細の取得
+      parameters:
+        - name: service_route_id
+          in: path
+          required: true
+          description: サービスルートのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            サービスルート詳細の取得:
+              summary: サービスルート詳細の取得
+              value: '6789012345'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetServiceRouteResponse'
+              examples:
+                サービスルート詳細の取得:
+                  summary: サービスルート詳細の取得
+                  value:
+                    service_route:
+                      name: サービスルート名
+                      gateway:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      region:
+                        code: is1
+                      rule:
+                        backend:
+                          service_access_profile:
+                            srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サービスルート操作
+    put:
+      operationId: updateServiceRoute
+      summary: サービスルート詳細の更新
+      description: |-
+        サービスルート詳細を更新します。
+
+        ルール (rule) のみ更新可能です。ゲートウェイとサービスアクセスプロファイルのクラス (`gateway_class_name`) は同一である必要があります。
+      parameters:
+        - name: service_route_id
+          in: path
+          required: true
+          description: サービスルートのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            サービスルート詳細の更新:
+              summary: サービスルート詳細の更新
+              value: '6789012345'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateServiceRouteResponse'
+              examples:
+                サービスルート詳細の更新:
+                  summary: サービスルート詳細の更新
+                  value:
+                    service_route:
+                      name: サービスルート名
+                      gateway:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      region:
+                        code: is1
+                      rule:
+                        backend:
+                          service_access_profile:
+                            srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '409':
+          description: リソースが競合している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サービスルート操作
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateServiceRoute'
+            examples:
+              サービスルート詳細の更新:
+                summary: サービスルート詳細の更新
+                value:
+                  rule:
+                    backend:
+                      service_access_profile:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+    delete:
+      operationId: deleteServiceRoute
+      summary: サービスルートの削除
+      parameters:
+        - name: service_route_id
+          in: path
+          required: true
+          description: サービスルートのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            サービスルートの削除:
+              summary: サービスルートの削除
+              value: '6789012345'
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サービスルート操作
+  /service-endpoint-gateway/subnet-associations:
+    post:
+      operationId: createSubnetAssociation
+      summary: サブネットアソシエーションの作成
+      description: |-
+        ゲートウェイとサブネットを関連付け、ゾーンごとのエンドポイントを作成します。
+
+        1個のゲートウェイには最大4個、1個のゾーンには最大2個、1個のサブネットには最大1個のサブネットアソシエーションを作成できます。
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSubnetAssociationResponse'
+              examples:
+                サブネットアソシエーションの作成:
+                  summary: サブネットアソシエーションの作成
+                  value:
+                    subnet_association:
+                      name: サブネットアソシエーション名
+                      gateway:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      zone:
+                        code: is1a
+                      subnet:
+                        srn: srnv1:sakura-is1a:sakura.networking-suite.subnet:4567890123
+                      address:
+                        srn: srnv1:sakura-is1a:sakura.networking-suite.address:5678901234
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.subnet-association:3456789012
+                      status: SUBNET_ASSOCIATION_STATUS_CREATED
+                      active_service_routes:
+                        - name: サービスルート名
+                          gateway:
+                            srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                          region:
+                            code: is1
+                          rule:
+                            backend:
+                              service_access_profile:
+                                srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                          srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '409':
+          description: リソースが競合している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConflictProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サブネットアソシエーション操作
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubnetAssociation'
+            examples:
+              サブネットアソシエーションの作成:
+                summary: サブネットアソシエーションの作成
+                value:
+                  name: サブネットアソシエーション名
+                  gateway:
+                    srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                  zone:
+                    code: is1a
+                  subnet:
+                    srn: srnv1:sakura-is1a:sakura.networking-suite.subnet:4567890123
+                  address:
+                    srn: srnv1:sakura-is1a:sakura.networking-suite.address:5678901234
+    get:
+      operationId: listSubnetAssociations
+      summary: サブネットアソシエーション一覧の取得
+      parameters:
+        - name: gateway_srn
+          in: query
+          required: false
+          description: 指定したゲートウェイのSRNに関連付けられたサブネットアソシエーションのみを取得します。
+          schema:
+            type: string
+          explode: false
+          examples:
+            指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得:
+              summary: 指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得
+              value: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+        - name: cursor
+          in: query
+          required: false
+          description: 前レスポンスの `next_cursor`。指定時はこのカーソル以降のページを取得します。
+          schema:
+            type: string
+          explode: false
+          examples:
+            指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得:
+              summary: 指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得
+              value: eyJpZCI6IjM0NTY3ODkwMTIifQ
+        - name: limit
+          in: query
+          required: false
+          description: 1ページあたりの取得件数。1〜100を指定でき、未指定時はサーバー既定値を使用します。
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+          explode: false
+          examples:
+            指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得:
+              summary: 指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得
+              value: 20
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSubnetAssociationsResponse'
+              examples:
+                指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得:
+                  summary: 指定したゲートウェイのサブネットアソシエーション一覧を次ページから取得
+                  value:
+                    items:
+                      - name: サブネットアソシエーション名
+                        gateway:
+                          srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                        zone:
+                          code: is1a
+                        subnet:
+                          srn: srnv1:sakura-is1a:sakura.networking-suite.subnet:4567890123
+                        address:
+                          srn: srnv1:sakura-is1a:sakura.networking-suite.address:5678901234
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.subnet-association:3456789012
+                        status: SUBNET_ASSOCIATION_STATUS_CREATED
+                        active_service_routes:
+                          - name: サービスルート名
+                            gateway:
+                              srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                            region:
+                              code: is1
+                            rule:
+                              backend:
+                                service_access_profile:
+                                  srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                            srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+                    next_cursor: eyJpZCI6IjM0NTY3ODkwMTIifQ
+                サブネットアソシエーション一覧の取得（先頭ページ）:
+                  summary: サブネットアソシエーション一覧の取得（先頭ページ）
+                  value:
+                    items:
+                      - name: サブネットアソシエーション名
+                        gateway:
+                          srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                        zone:
+                          code: is1a
+                        subnet:
+                          srn: srnv1:sakura-is1a:sakura.networking-suite.subnet:4567890123
+                        address:
+                          srn: srnv1:sakura-is1a:sakura.networking-suite.address:5678901234
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.subnet-association:3456789012
+                        status: SUBNET_ASSOCIATION_STATUS_CREATED
+                        active_service_routes:
+                          - name: サービスルート名
+                            gateway:
+                              srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                            region:
+                              code: is1
+                            rule:
+                              backend:
+                                service_access_profile:
+                                  srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                            srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+                    next_cursor: eyJpZCI6IjM0NTY3ODkwMTIifQ
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サブネットアソシエーション操作
+  /service-endpoint-gateway/subnet-associations/{subnet_association_id}:
+    get:
+      operationId: readSubnetAssociation
+      summary: サブネットアソシエーション詳細の取得
+      parameters:
+        - name: subnet_association_id
+          in: path
+          required: true
+          description: サブネットアソシエーションのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            サブネットアソシエーション詳細の取得:
+              summary: サブネットアソシエーション詳細の取得
+              value: '3456789012'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetSubnetAssociationResponse'
+              examples:
+                サブネットアソシエーション詳細の取得:
+                  summary: サブネットアソシエーション詳細の取得
+                  value:
+                    subnet_association:
+                      name: サブネットアソシエーション名
+                      gateway:
+                        srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                      zone:
+                        code: is1a
+                      subnet:
+                        srn: srnv1:sakura-is1a:sakura.networking-suite.subnet:4567890123
+                      address:
+                        srn: srnv1:sakura-is1a:sakura.networking-suite.address:5678901234
+                      srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.subnet-association:3456789012
+                      status: SUBNET_ASSOCIATION_STATUS_CREATED
+                      active_service_routes:
+                        - name: サービスルート名
+                          gateway:
+                            srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.gateway:1234567890
+                          region:
+                            code: is1
+                          rule:
+                            backend:
+                              service_access_profile:
+                                srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-access-profile:4567890125
+                          srn: srnv1:sakura-is1:sakura.networking-suite.service-endpoint-gateway.service-route:6789012345
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サブネットアソシエーション操作
+    delete:
+      operationId: deleteSubnetAssociation
+      summary: サブネットアソシエーションの削除
+      parameters:
+        - name: subnet_association_id
+          in: path
+          required: true
+          description: サブネットアソシエーションのSRNの末尾にあるID部分の値を指定します。
+          schema:
+            type: string
+          examples:
+            サブネットアソシエーションの削除:
+              summary: サブネットアソシエーションの削除
+              value: '3456789012'
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: リクエストが不正な場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/BadRequestProblemDetails'
+        '401':
+          description: 認証に失敗した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedProblemDetails'
+        '403':
+          description: 権限が不足している場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenProblemDetails'
+        '404':
+          description: 指定したリソースが存在しない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/NotFoundProblemDetails'
+        '499':
+          description: クライアントがリクエストを中断した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RequestCanceledProblemDetails'
+        '500':
+          description: サーバー内部エラーが発生した場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InternalServerErrorProblemDetails'
+        '503':
+          description: サービスが一時的に利用できない場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableProblemDetails'
+        '504':
+          description: 処理が時間内に完了しなかった場合のレスポンス
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/GatewayTimeoutProblemDetails'
+      tags:
+        - サブネットアソシエーション操作
+components:
+  schemas:
+    ApiErrorDetail:
+      type: object
+      required:
+        - field
+        - reason
+      properties:
+        field:
+          type: string
+          description: エラーとなった入力項目
+        reason:
+          type: string
+          description: エラー理由
+      description: 入力項目に関するエラー
+    BadRequestProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 400
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-400-0001
+          description: サービス固有の機械可読エラーコード
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiErrorDetail'
+          description: 入力項目ごとのエラー
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Invalid request
+          status: 400
+          detail: The request body contains invalid fields.
+          code: NWSSEG-400-0001
+          errors:
+            - field: name
+              reason: must be at most 64 characters
+    ConflictProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 409
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-409-0001
+            - NWSSEG-409-0002
+            - NWSSEG-409-0003
+          description: サービス固有の機械可読エラーコード
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Resource already exists
+          status: 409
+          detail: A resource with the same identity already exists with a different specification.
+          code: NWSSEG-409-0001
+    CreateGateway:
+      type: object
+      required:
+        - name
+        - region
+        - subnet_group
+        - gateway_class_name
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: 名前。64文字以下で指定します。
+        description:
+          type: string
+          maxLength: 512
+          description: 説明。512文字以下で指定します。
+        region:
+          $ref: '#/components/schemas/RegionRef'
+          description: リージョン
+        subnet_group:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: 親サブネットグループ
+        gateway_class_name:
+          $ref: '#/components/schemas/GatewayClass'
+          description: |-
+            ゲートウェイクラス
+
+            - `GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P`: プライベートネットワーク上のサービスへの接続を許可するゲートウェイを作成します。
+      description: ゲートウェイ
+    CreateGatewayResponse:
+      type: object
+      required:
+        - gateway
+      properties:
+        gateway:
+          $ref: '#/components/schemas/ReadGateway'
+    CreateServiceRoute:
+      type: object
+      required:
+        - name
+        - gateway
+        - region
+        - rule
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: 名前。64文字以下で指定します。
+        gateway:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: ゲートウェイ
+        region:
+          $ref: '#/components/schemas/RegionRef'
+          description: リージョン
+        rule:
+          $ref: '#/components/schemas/ServiceRouteRule'
+          description: サービスルートのルール
+      description: ゲートウェイを経由して接続するサービスのルート
+    CreateServiceRouteResponse:
+      type: object
+      required:
+        - service_route
+      properties:
+        service_route:
+          $ref: '#/components/schemas/ReadServiceRoute'
+    CreateSubnetAssociation:
+      type: object
+      required:
+        - name
+        - gateway
+        - zone
+        - subnet
+        - address
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: 名前。64文字以下で指定します。
+        gateway:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: ゲートウェイ
+        zone:
+          $ref: '#/components/schemas/ZoneRef'
+          description: ゾーン
+        subnet:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: サブネット
+        address:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: エンドポイントに使用するIPアドレス
+      description: ゲートウェイとサブネットの関連付け
+    CreateSubnetAssociationResponse:
+      type: object
+      required:
+        - subnet_association
+      properties:
+        subnet_association:
+          $ref: '#/components/schemas/ReadSubnetAssociation'
+    ForbiddenProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 403
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-403-0001
+          description: サービス固有の機械可読エラーコード
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Permission denied
+          status: 403
+          detail: You do not have permission to operate this resource.
+          code: NWSSEG-403-0001
+    GatewayClass:
+      type: string
+      enum:
+        - GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P
+    GatewayStatus:
+      type: string
+      enum:
+        - GATEWAY_STATUS_CREATING
+        - GATEWAY_STATUS_CREATED
+        - GATEWAY_STATUS_FAILED
+        - GATEWAY_STATUS_DELETING
+      description: ゲートウェイの状態
+    GatewayTimeoutProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 504
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-504-0001
+          description: サービス固有の機械可読エラーコード
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Gateway timeout
+          status: 504
+          detail: The request could not be completed within the time limit.
+          code: NWSSEG-504-0001
+    GetGatewayResponse:
+      type: object
+      required:
+        - gateway
+      properties:
+        gateway:
+          $ref: '#/components/schemas/ReadGateway'
+    GetServiceRouteResponse:
+      type: object
+      required:
+        - service_route
+      properties:
+        service_route:
+          $ref: '#/components/schemas/ReadServiceRoute'
+    GetSubnetAssociationResponse:
+      type: object
+      required:
+        - subnet_association
+      properties:
+        subnet_association:
+          $ref: '#/components/schemas/ReadSubnetAssociation'
+    InternalServerErrorProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 500
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-500-0001
+          description: サービス固有の機械可読エラーコード
+      description: サーバー内部エラーが発生した場合のレスポンス
+      examples:
+        - title: Internal server error
+          status: 500
+          detail: An unexpected error occurred on the server.
+          code: NWSSEG-500-0001
+    ListGatewaysResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadGateway'
+        next_cursor:
+          type: string
+          description: 次ページを取得するためのカーソル
+    ListServiceAccessProfilesResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadServiceAccessProfile'
+        next_cursor:
+          type: string
+          description: 次ページを取得するためのカーソル
+    ListServiceRoutesResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadServiceRoute'
+        next_cursor:
+          type: string
+          description: 次ページを取得するためのカーソル
+    ListSubnetAssociationsResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadSubnetAssociation'
+        next_cursor:
+          type: string
+          description: 次ページを取得するためのカーソル
+    NotFoundProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 404
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-404-0001
+          description: サービス固有の機械可読エラーコード
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Resource not found
+          status: 404
+          detail: The specified resource does not exist.
+          code: NWSSEG-404-0001
+    ReadGateway:
+      type: object
+      required:
+        - srn
+        - name
+        - region
+        - subnet_group
+        - gateway_class_name
+        - status
+      properties:
+        srn:
+          type: string
+          description: さくらのリソース名 (SRN)
+        name:
+          type: string
+          maxLength: 64
+          description: 名前。64文字以下で指定します。
+        description:
+          type: string
+          maxLength: 512
+          description: 説明。512文字以下で指定します。
+        region:
+          $ref: '#/components/schemas/RegionRef'
+          description: リージョン
+        subnet_group:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: 親サブネットグループ
+        gateway_class_name:
+          $ref: '#/components/schemas/GatewayClass'
+          description: |-
+            ゲートウェイクラス
+
+            - `GATEWAY_CLASS_SEG_PRIVATE_ACCESS_P2P`: プライベートネットワーク上のサービスへの接続を許可するゲートウェイを作成します。
+        status:
+          $ref: '#/components/schemas/GatewayStatus'
+          description: ゲートウェイの状態
+      description: ゲートウェイ
+    ReadServiceAccessProfile:
+      type: object
+      required:
+        - srn
+        - region
+        - available_zone_codes
+        - name
+        - gateway_class_name
+        - listeners
+      properties:
+        srn:
+          type: string
+          description: 事前定義済みサービスのさくらのリソース名 (SRN)
+        region:
+          $ref: '#/components/schemas/RegionRef'
+          description: サービスアクセスプロファイルが属するリージョン
+        available_zone_codes:
+          type: array
+          items:
+            type: string
+          description: サービスアクセスプロファイルを利用できるゾーンコード一覧
+        name:
+          type: string
+          description: 名前
+        description:
+          type: string
+          description: 説明
+        gateway_class_name:
+          $ref: '#/components/schemas/GatewayClass'
+          description: 対応するゲートウェイクラス
+        listeners:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceAccessProfileListener'
+          maxItems: 4
+          description: リスナー一覧
+      description: ゲートウェイから接続可能なサービスのアクセスプロファイル
+    ReadServiceRoute:
+      type: object
+      required:
+        - srn
+        - name
+        - gateway
+        - region
+        - rule
+      properties:
+        srn:
+          type: string
+          description: さくらのリソース名 (SRN)
+        name:
+          type: string
+          maxLength: 64
+          description: 名前。64文字以下で指定します。
+        gateway:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: ゲートウェイ
+        region:
+          $ref: '#/components/schemas/RegionRef'
+          description: リージョン
+        rule:
+          $ref: '#/components/schemas/ServiceRouteRule'
+          description: サービスルートのルール
+      description: ゲートウェイを経由して接続するサービスのルート
+    ReadSubnetAssociation:
+      type: object
+      required:
+        - srn
+        - name
+        - gateway
+        - zone
+        - subnet
+        - address
+        - status
+        - active_service_routes
+      properties:
+        srn:
+          type: string
+          description: さくらのリソース名 (SRN)
+        name:
+          type: string
+          maxLength: 64
+          description: 名前。64文字以下で指定します。
+        gateway:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: ゲートウェイ
+        zone:
+          $ref: '#/components/schemas/ZoneRef'
+          description: ゾーン
+        subnet:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: サブネット
+        address:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: エンドポイントに使用するIPアドレス
+        status:
+          $ref: '#/components/schemas/SubnetAssociationStatus'
+          description: ゲートウェイとサブネットの関連付けの状態
+        active_service_routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadServiceRoute'
+          description: このサブネットアソシエーション上で適用されるサービスルート一覧
+      description: ゲートウェイとサブネットの関連付け
+    RegionRef:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          description: リージョンコード
+    RequestCanceledProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 499
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-499-0001
+          description: サービス固有の機械可読エラーコード
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Request canceled
+          status: 499
+          detail: The request was canceled before completion.
+          code: NWSSEG-499-0001
+    SakuraResourceNameRef:
+      type: object
+      required:
+        - srn
+      properties:
+        srn:
+          type: string
+          description: さくらのリソース名 (SRN)
+    ServiceAccessProfileListener:
+      type: object
+      required:
+        - hostname_template
+        - port
+        - protocol
+      properties:
+        hostname_template:
+          type: string
+          description: 接続先ホスト名のテンプレート
+        port:
+          type: integer
+          format: int32
+          description: 接続先ポート
+        protocol:
+          type: string
+          description: 接続プロトコル
+    ServiceRouteBackend:
+      type: object
+      required:
+        - service_access_profile
+      properties:
+        service_access_profile:
+          $ref: '#/components/schemas/SakuraResourceNameRef'
+          description: サービスアクセスプロファイル
+    ServiceRouteRule:
+      type: object
+      required:
+        - backend
+      properties:
+        backend:
+          $ref: '#/components/schemas/ServiceRouteBackend'
+          description: 接続先バックエンド
+    ServiceUnavailableProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 503
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-503-0001
+          description: サービス固有の機械可読エラーコード
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Service unavailable
+          status: 503
+          detail: The service is temporarily unavailable.
+          code: NWSSEG-503-0001
+    SubnetAssociationStatus:
+      type: string
+      enum:
+        - SUBNET_ASSOCIATION_STATUS_CREATING
+        - SUBNET_ASSOCIATION_STATUS_CREATED
+        - SUBNET_ASSOCIATION_STATUS_FAILED
+        - SUBNET_ASSOCIATION_STATUS_DELETING
+      description: ゲートウェイとサブネットの関連付けの状態
+    UnauthorizedProblemDetails:
+      type: object
+      required:
+        - title
+        - detail
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: 問題種別を識別するURI
+        title:
+          type: string
+          description: 問題種別の短い要約
+        detail:
+          type: string
+          description: 問題に関する詳細な説明
+        instance:
+          type: string
+          description: 問題が発生したリソースを識別するURI
+        status:
+          type: number
+          enum:
+            - 401
+          description: HTTPレスポンスと同じステータスコード
+        code:
+          type: string
+          enum:
+            - NWSSEG-401-0001
+          description: サービス固有の機械可読エラーコード
+      description: |-
+        RFC 7807 に基づく問題詳細
+      examples:
+        - title: Authentication failed
+          status: 401
+          detail: Authentication is required to access this resource.
+          code: NWSSEG-401-0001
+    UpdateGateway:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: 名前。64文字以下で指定します。
+        description:
+          type: string
+          maxLength: 512
+          description: 説明。512文字以下で指定します。
+      description: ゲートウェイ
+    UpdateGatewayResponse:
+      type: object
+      required:
+        - gateway
+      properties:
+        gateway:
+          $ref: '#/components/schemas/ReadGateway'
+    UpdateServiceRoute:
+      type: object
+      required:
+        - rule
+      properties:
+        rule:
+          $ref: '#/components/schemas/ServiceRouteRule'
+          description: サービスルートのルール
+      description: ゲートウェイを経由して接続するサービスのルート
+    UpdateServiceRouteResponse:
+      type: object
+      required:
+        - service_route
+      properties:
+        service_route:
+          $ref: '#/components/schemas/ReadServiceRoute'
+    ZoneRef:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          description: ゾーンコード
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: Bearer

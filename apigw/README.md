@@ -40,7 +40,7 @@ sakumock-apigw
 
 ### Persistent state
 
-With `--state-dir`, everything configured through the control plane is saved to `apigw.json` and restored at the next start: subscriptions, services (CORS and object storage settings included), routes with their authorization and request/response transformations, users with their credentials and group memberships, groups, domains, certificates (PEM material included) and OIDC configurations. Resource IDs and the auto-issued `routeHost` of each service are kept, so clients and data plane URLs stay valid across a restart.
+With `--state-dir`, everything configured through the control plane is saved to `apigw.json` and restored at the next start: subscriptions, services (CORS and object storage settings included), routes with their authorization and request/response transformations, users with their credentials and group memberships, groups, domains, certificates (PEM material included), OIDC configurations and the `txtRecord` value. Resource IDs and the auto-issued `routeHost` of each service are kept, so clients and data plane URLs stay valid across a restart.
 
 Not persisted:
 
@@ -129,6 +129,7 @@ Authentication (the service's `authentication` field) is enforced before proxyin
 - **Referential integrity**: deleting a service with routes, a domain referenced by a route's `hosts`, a certificate referenced by a domain, or a subscription bound to a service is refused (400); deleting an OIDC configuration referenced by a service is refused (409). Deleting a group cascades out of user memberships and route authorizations.
 - **Route authorization** of a route without an enabled ACL reads as `{"isACLEnabled": false, "groups": []}`, as the real API answers. The published spec only describes the enabled shape (`isACLEnabled: true`, at least one group).
 - **Secrets are echoed**: credential values (`password`, `secret`, OIDC `clientSecret`, object storage keys) are returned by GET endpoints because the SDK's generated client requires those fields on decode. Do not put real secrets into the mock.
+- **`txtRecord`** (the DNS TXT verification value in the domain and certificate lists) is a random `sakura_apigw_…` value generated once per mock and reported by both lists; nothing is verified against DNS. That it is one value shared by both lists is the mock's own choice.
 - **Certificates**: `expiredAt` is derived by parsing the uploaded PEM; the PEM material itself is never returned (writeOnly in the spec). ACME certificate issuance (`POST /certificates/acme`, `POST /certificates/{certificateId}/acme/renew`, `.../acme/reissue`) is not implemented and answers 501.
 
 ## Mock-only endpoints

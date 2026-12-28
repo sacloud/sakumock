@@ -24,6 +24,7 @@ type storeSnapshot struct {
 	Certificates  map[string]certificateSnapshot `json:"certificates"`
 	Subscriptions map[string]*Subscription       `json:"subscriptions"`
 	Oidcs         map[string]*OidcConfig         `json:"oidcs"`
+	TXTRecord     string                         `json:"txtRecord"`
 }
 
 // serviceSnapshot is a Service with the subscription it is bound to. That
@@ -82,6 +83,7 @@ func (s *MemoryStore) Snapshot() ([]byte, error) {
 		Certificates:  make(map[string]certificateSnapshot, len(s.certificates)),
 		Subscriptions: s.subscriptions,
 		Oidcs:         s.oidcs,
+		TXTRecord:     s.txtRecord,
 	}
 	for id, svc := range s.services {
 		snap.Services[id] = serviceSnapshot{Service: svc, SubscriptionID: svc.SubscriptionID}
@@ -209,6 +211,9 @@ func (s *MemoryStore) Restore(data []byte) error {
 	s.certificates = certificates
 	s.subscriptions = subscriptions
 	s.oidcs = oidcs
+	if snap.TXTRecord != "" {
+		s.txtRecord = snap.TXTRecord
+	}
 	for _, sub := range s.subscriptions {
 		s.ids.Observe(strconv.FormatInt(sub.ResourceID, 10))
 	}

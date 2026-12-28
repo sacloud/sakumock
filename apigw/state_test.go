@@ -3,6 +3,7 @@ package apigw_test
 import (
 	"net"
 	"net/http"
+	"regexp"
 	"testing"
 
 	"github.com/google/uuid"
@@ -35,6 +36,7 @@ func TestStateSurvivesRestart(t *testing.T) {
 		routeID, userID, oidcID     uuid.UUID
 		routeHost                   string
 		resourceID                  int64
+		txtRecord                   string
 	)
 	member := func(r *http.Request) { r.SetBasicAuth("alice", "open sesame") }
 	outsider := func(r *http.Request) { r.SetBasicAuth("bob", "pw") }
@@ -149,10 +151,15 @@ func TestStateSurvivesRestart(t *testing.T) {
 					oidcSubID = sub.ID.Value
 				}
 			}
+			txtRecord = readTXTRecord(t, client)
 		},
 		func(t *testing.T, url string) {
 			ctx := t.Context()
 			client := newClient(t, url)
+
+			if got := readTXTRecord(t, client); got != txtRecord {
+				t.Errorf("restored txtRecord = %q, want %q", got, txtRecord)
+			}
 
 			// The data plane serves the restored configuration: the route and its
 			// service, the credentials, the group membership and the allow-list.
@@ -298,4 +305,35 @@ func TestStateRestoredIDsAreNotReused(t *testing.T) {
 				t.Errorf("new subscription got resource ID %d, want one after the restored %d", id, resourceID)
 			}
 		}, true)
+}
+
+// readTXTRecord returns the DNS TXT verification value, checking that the
+// domain and certificate lists report the same one.
+func readTXTRecord(t *testing.T, client *v1.Client) string {
+	t.Helper()
+	ctx := t.Context()
+	domainsRes, err := client.ListDomains(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	domains, ok := domainsRes.(*v1.ListDomainsOK)
+	if !ok {
+		t.Fatalf("list domains response = %T", domainsRes)
+	}
+	certsRes, err := client.ListCertificates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certs, ok := certsRes.(*v1.ListCertificatesOK)
+	if !ok {
+		t.Fatalf("list certificates response = %T", certsRes)
+	}
+	got := domains.Apigw.TxtRecord.Value
+	if !regexp.MustCompile(`^sakura_apigw_[0-9a-z]{32}$`).MatchString(got) {
+		t.Errorf("txtRecord = %q", got)
+	}
+	if other := certs.Apigw.TxtRecord.Value; other != got {
+		t.Errorf("certificates txtRecord = %q, domains txtRecord = %q", other, got)
+	}
+	return got
 }

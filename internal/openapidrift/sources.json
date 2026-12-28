@@ -17,6 +17,10 @@
       "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/apprun-dedicated-api.yaml"
     },
     {
+      "id": "database-suite-mysql",
+      "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/database-suite-mysql-api.yaml"
+    },
+    {
       "id": "eventbus",
       "url": "https://manual.sakura.ad.jp/api/cloud/portal/openapis/eventbus-api.yaml"
     },
@@ -101,6 +105,12 @@
       "source": "security-encryption",
       "skipPaths": true,
       "skipComponentSetChanges": true
+    },
+    {
+      "id": "databasesuitemysql",
+      "name": "Database Suite MySQL",
+      "local": "databasesuitemysql/openapi/openapi.yaml",
+      "source": "database-suite-mysql"
     },
     {
       "id": "eventbus",

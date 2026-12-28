@@ -24,6 +24,8 @@ type BodySchema struct {
 
 	Required   []string
 	Properties map[string]*BodySchema
+	// MinProperties is the least number of members an object must have.
+	MinProperties *int
 
 	Items    *BodySchema
 	MinItems *int
@@ -171,6 +173,9 @@ func (s *BodySchema) validateObject(path string, obj map[string]any) string {
 		if _, ok := obj[key]; !ok {
 			return joinPath(path, key) + " is required"
 		}
+	}
+	if s.MinProperties != nil && len(obj) < *s.MinProperties {
+		return fmt.Sprintf("%s must have at least %d properties", fieldLabel(path), *s.MinProperties)
 	}
 	// Iterate properties deterministically so the first violation reported is
 	// stable across runs.

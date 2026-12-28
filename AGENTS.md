@@ -157,7 +157,7 @@ Use `github.com/google/uuid` (`uuid.NewString()` for v4, `uuid.NewV7()` when tim
 ### SRN (Sakura resource name)
 
 - Use the SDK's `github.com/sacloud/sacloud-sdk-go/srn` package (`srn.SRN`, `srn.Parse`, `SRN.String()`) to parse and build SRNs; never split or concatenate `srnv1:...` strings by hand.
-- What the SDK does not provide stays in the service that needs it: the resource type identifiers (`sakura.networking-suite.subnet`, ...) and the mapping between a zone or region code and the SRN location (`sakura-is1c`). networkingsuite is the only service using SRNs so far (`networkingsuite/ipam.go`). When a second service needs them, move the shared part to `core` instead of copying it; if the SDK starts providing it, switch to the SDK and delete ours.
+- What the SDK does not provide: the mapping between a zone or region code and the SRN location (`sakura-is1c`) is shared in `core` (`core.FormatSRN`, `core.SRNLocationCode`; used by networkingsuite and databasesuitemysql), and the resource type identifiers (`sakura.networking-suite.subnet`, ...) stay in the service that owns them. If the SDK starts providing the mapping, switch to the SDK and delete ours.
 - A reference to another resource is resolved by its full SRN: wrong resource type or malformed is the service's 400, an SRN naming no existing resource (a wrong location included) is its 404.
 - A resource owned by a service sakumock does not mock (e.g. `sakura.iaas.interface`) is accepted by its SRN without a lookup; say so in the service README.
 

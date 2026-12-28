@@ -77,7 +77,7 @@
           },
           "serial": {"type": "string", "readOnly": true},
           "config": {"$ref": "#/components/schemas/Config"},
-          "extra": {"type": "object"},
+          "extra": {"type": "object", "minProperties": 1},
           "untyped": {"maxLength": 3},
           "merged_scalar": {
             "allOf": [

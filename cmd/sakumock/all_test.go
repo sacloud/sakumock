@@ -33,6 +33,7 @@ func newTestAllCmd() *AllCmd {
 	c.SecurityControl.Addr = "127.0.0.1:18095"
 	c.NetworkingSuite.Addr = "127.0.0.1:18096"
 	c.Simpleai.Addr = "127.0.0.1:18097"
+	c.DatabaseSuiteMysql.Addr = "127.0.0.1:18098"
 	return c
 }
 
@@ -47,7 +48,7 @@ func TestAllBuild(t *testing.T) {
 		}
 	}()
 
-	if got, want := len(services), 18; got != want {
+	if got, want := len(services), 19; got != want {
 		t.Fatalf("got %d services, want %d", got, want)
 	}
 	if services[0].cfg.Name() != "simplemq" || len(services[0].cfg.ClientEnv()) != 2 {

@@ -13,6 +13,7 @@ import (
 	"github.com/sacloud/sakumock/apprundedicated"
 	"github.com/sacloud/sakumock/cloudhsm"
 	"github.com/sacloud/sakumock/core"
+	"github.com/sacloud/sakumock/databasesuitemysql"
 	"github.com/sacloud/sakumock/eventbus"
 	"github.com/sacloud/sakumock/iam"
 	"github.com/sacloud/sakumock/kms"
@@ -52,6 +53,7 @@ type CLI struct {
 	SecurityControl    securitycontrol.Command    `cmd:"" name:"security-control" help:"Security Control mock server"`
 	NetworkingSuite    networkingsuite.Command    `cmd:"" name:"networking-suite" help:"Networking Suite mock server"`
 	Simpleai           simpleai.Command           `cmd:"" name:"simpleai" help:"Simple AI mock server"`
+	DatabaseSuiteMysql databasesuitemysql.Command `cmd:"" name:"database-suite-mysql" help:"Database Suite MySQL mock server"`
 
 	Version kong.VersionFlag `help:"Show version" short:"v"`
 }

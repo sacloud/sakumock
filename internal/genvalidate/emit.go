@@ -189,6 +189,9 @@ func writeSchema(b *strings.Builder, s *core.BodySchema, depth int) {
 		}
 		fmt.Fprintf(b, "%s},\n", ind)
 	}
+	if s.MinProperties != nil {
+		field("MinProperties", fmt.Sprintf("new(%d)", *s.MinProperties))
+	}
 	if s.Items != nil {
 		fmt.Fprintf(b, "%sItems: &core.BodySchema", ind)
 		writeSchema(b, s.Items, depth+1)

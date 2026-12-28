@@ -73,7 +73,8 @@ var bodySchemas = map[string]*core.BodySchema{
 				MaxLength: new(512),
 			},
 			"extra": {
-				Type: "object",
+				Type:          "object",
+				MinProperties: new(1),
 			},
 			"level": {
 				Type: "integer",

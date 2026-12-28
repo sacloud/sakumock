@@ -17,6 +17,7 @@ import (
 	"github.com/sacloud/sakumock/apprundedicated"
 	"github.com/sacloud/sakumock/cloudhsm"
 	"github.com/sacloud/sakumock/core"
+	"github.com/sacloud/sakumock/databasesuitemysql"
 	"github.com/sacloud/sakumock/eventbus"
 	"github.com/sacloud/sakumock/iam"
 	"github.com/sacloud/sakumock/kms"
@@ -59,6 +60,7 @@ type serviceConfigs struct {
 	SecurityControl    securitycontrol.Config    `embed:"" prefix:"security-control-"`
 	NetworkingSuite    networkingsuite.Config    `embed:"" prefix:"networking-suite-"`
 	Simpleai           simpleai.Config           `embed:"" prefix:"simpleai-"`
+	DatabaseSuiteMysql databasesuitemysql.Config `embed:"" prefix:"database-suite-mysql-"`
 
 	// TLS is one common certificate/key pair applied to every service's listeners
 	// (control plane and data plane). When both files are set, all listeners serve
@@ -91,7 +93,7 @@ func (c *serviceConfigs) validateTLS() error {
 }
 
 func (c *serviceConfigs) configs() []core.ServiceConfig {
-	return []core.ServiceConfig{c.Simplemq, c.Kms, c.Secretmanager, c.Simplenotification, c.Monitoringsuite, c.Eventbus, c.Objectstorage, c.Iam, c.Apprun, c.ApprunDedicated, c.Workflows, c.Apigw, c.Cloudhsm, c.Seg, c.Addon, c.SecurityControl, c.NetworkingSuite, c.Simpleai}
+	return []core.ServiceConfig{c.Simplemq, c.Kms, c.Secretmanager, c.Simplenotification, c.Monitoringsuite, c.Eventbus, c.Objectstorage, c.Iam, c.Apprun, c.ApprunDedicated, c.Workflows, c.Apigw, c.Cloudhsm, c.Seg, c.Addon, c.SecurityControl, c.NetworkingSuite, c.Simpleai, c.DatabaseSuiteMysql}
 }
 
 // AllCmd runs every mock service together in a single process, all control
@@ -207,7 +209,7 @@ func (c *AllCmd) build() ([]serviceInstance, error) {
 }
 
 func (c *AllCmd) debug() bool {
-	return c.Debug || c.Simplemq.Debug || c.Kms.Debug || c.Secretmanager.Debug || c.Simplenotification.Debug || c.Monitoringsuite.Debug || c.Eventbus.Debug || c.Objectstorage.Debug || c.Iam.Debug || c.Apprun.Debug || c.ApprunDedicated.Debug || c.Workflows.Debug || c.Apigw.Debug || c.Cloudhsm.Debug || c.Seg.Debug || c.Addon.Debug || c.SecurityControl.Debug || c.NetworkingSuite.Debug || c.Simpleai.Debug
+	return c.Debug || c.Simplemq.Debug || c.Kms.Debug || c.Secretmanager.Debug || c.Simplenotification.Debug || c.Monitoringsuite.Debug || c.Eventbus.Debug || c.Objectstorage.Debug || c.Iam.Debug || c.Apprun.Debug || c.ApprunDedicated.Debug || c.Workflows.Debug || c.Apigw.Debug || c.Cloudhsm.Debug || c.Seg.Debug || c.Addon.Debug || c.SecurityControl.Debug || c.NetworkingSuite.Debug || c.Simpleai.Debug || c.DatabaseSuiteMysql.Debug
 }
 
 // Run starts every mock service and serves until ctx is canceled. If one

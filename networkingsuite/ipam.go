@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/sacloud/sacloud-sdk-go/srn"
+
+	"github.com/sacloud/sakumock/core"
 )
 
 // The address rules below are the ones the manual publishes under "仕様":
@@ -116,12 +118,9 @@ func allocate(p netip.Prefix, used map[string]bool, requested *string) (string, 
 	return "", fmt.Errorf("%w: no free address left in %s", ErrConflict, p)
 }
 
-// srnLocationPrefix precedes the zone or region code in an SRN's location.
-const srnLocationPrefix = "sakura-"
-
 // formatSRN builds the SRN of a resource in a zone or region.
 func formatSRN(location, kind, id string) string {
-	return srn.SRN{Version: 1, Location: srnLocationPrefix + location, Resource: kind, ID: id}.String()
+	return core.FormatSRN(location, kind, id)
 }
 
 // parseSRN parses an SRN that must name a resource of the given kind, and
@@ -134,9 +133,9 @@ func parseSRN(s, kind string) (location, id string, err error) {
 	if parsed.Resource != kind {
 		return "", "", fmt.Errorf("%w: %q is not the SRN of a %s", ErrInvalid, s, kind)
 	}
-	location, ok := strings.CutPrefix(parsed.Location, srnLocationPrefix)
-	if !ok || location == "" {
-		return "", "", fmt.Errorf("%w: the location of %q must be %s<zone or region>", ErrInvalid, s, srnLocationPrefix)
+	location, ok := core.SRNLocationCode(parsed)
+	if !ok {
+		return "", "", fmt.Errorf("%w: the location of %q must be sakura-<zone or region>", ErrInvalid, s)
 	}
 	return location, parsed.ID, nil
 }

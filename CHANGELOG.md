@@ -1,5 +1,16 @@
 # Changelog
 
+## [v0.18.0](https://github.com/sacloud/sakumock/compare/v0.17.0...v0.18.0) - 2026-12-28
+
+### 🚀 New Features
+- Update sacloud-sdk-go to v0.11.0 and follow the API Gateway spec 2.2.0 by @fujiwara in https://github.com/sacloud/sakumock/pull/316
+### Other Changes
+- Generate P-384 keys for --tls-auto by @fujiwara in https://github.com/sacloud/sakumock/pull/300
+- apigw: answer route authorization as the real API does by @fujiwara in https://github.com/sacloud/sakumock/pull/309
+- Add the Simple AI mock service by @fujiwara in https://github.com/sacloud/sakumock/pull/310
+- Add the Database Suite MySQL mock by @fujiwara in https://github.com/sacloud/sakumock/pull/322
+- networkingsuite: add the service endpoint gateway (SEG) API by @fujiwara in https://github.com/sacloud/sakumock/pull/323
+
 ## [v0.17.0](https://github.com/sacloud/sakumock/compare/v0.16.1...v0.17.0) - 2026-12-07
 
 ### 🚀 New Features

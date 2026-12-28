@@ -384,6 +384,7 @@ func (c *compiler) compile(raw any, loc string, seen []string) *core.BodySchema 
 			}
 			sort.Strings(s.Required)
 		}
+		s.MinProperties = intVal(m["minProperties"])
 	}
 	if s.Type == "array" || s.Type == "" {
 		if items, ok := m["items"]; ok {
@@ -572,6 +573,7 @@ func (c *compiler) merge(a, b *core.BodySchema, loc string) *core.BodySchema {
 	case b.Items != nil:
 		out.Items = c.merge(out.Items, b.Items, loc+".items")
 	}
+	out.MinProperties = maxInt(out.MinProperties, b.MinProperties)
 	out.MinItems = maxInt(out.MinItems, b.MinItems)
 	out.MaxItems = minInt(out.MaxItems, b.MaxItems)
 	out.MinLength = maxInt(out.MinLength, b.MinLength)
